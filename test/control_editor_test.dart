@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,92 @@ import 'package:osc_magician/widgets/control_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  for (final orientation in PageOrientation.values) {
+    testWidgets('resize handle snaps and clamps in $orientation', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = orientation == PageOrientation.portrait
+          ? const Size(400, 800)
+          : const Size(800, 400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final state = AppState(OscService())..editMode = true;
+      final page = state.currentPage..orientation = orientation;
+      final control = OscControl(
+        id: 'resize',
+        type: ControlType.hSlider,
+        gridX: 1,
+        gridY: 1,
+        gridW: 3,
+        gridH: 2,
+      );
+      page.controls.add(control);
+      addTearDown(state.dispose);
+      await tester.pumpWidget(OscMagicianApp(state: state));
+      await tester.pumpAndSettle();
+
+      final original = tester.getSize(find.byType(ControlWidget));
+      final cellW = original.width / control.gridW;
+      final cellH = original.height / control.gridH;
+      final handle = find.byTooltip('Resize control');
+      final gesture = await tester.startGesture(tester.getCenter(handle));
+      await gesture.moveBy(Offset(cellW * 1.1, cellH * 1.1));
+      await tester.pump();
+      expect((control.gridW, control.gridH), (4, 3));
+      await gesture.moveBy(Offset(cellW * 20, cellH * 20));
+      await tester.pump();
+      expect(
+        (control.gridW, control.gridH),
+        (page.gridCols - control.gridX, page.gridRows - control.gridY),
+      );
+      expect((control.gridX, control.gridY), (1, 1));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      await tester.drag(handle, Offset(-cellW * 20, -cellH * 20));
+      await tester.pumpAndSettle();
+      expect((control.gridW, control.gridH), (1, 1));
+      expect((control.gridX, control.gridY), (1, 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      final saved = jsonDecode(prefs.getString('project')!) as Map;
+      final savedControl =
+          ((saved['pages'] as List).first as Map)['controls'] as List;
+      expect((savedControl.first as Map)['gridW'], 1);
+      expect((savedControl.first as Map)['gridH'], 1);
+
+      await tester.tap(handle);
+      await tester.pumpAndSettle();
+      expect(find.text('OSC address'), findsNothing);
+      await tester.drag(handle, Offset(cellW * 2, cellH * 2));
+      await tester.pumpAndSettle();
+      expect((control.gridW, control.gridH), (3, 3));
+
+      final rect = tester.getRect(find.byType(ControlWidget));
+      final move = await tester.startGesture(
+        Offset(rect.left + 5, rect.center.dy),
+      );
+      await move.moveBy(Offset(cellW, 0));
+      await move.moveBy(Offset(cellW, 0));
+      await move.up();
+      await tester.pumpAndSettle();
+      expect(control.gridX, greaterThan(1));
+
+      await tester.tapAt(tester.getCenter(find.byType(ControlWidget)));
+      await tester.pumpAndSettle();
+      expect(find.text('OSC address'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      state.toggleEditMode();
+      await tester.pumpAndSettle();
+      expect(handle, findsNothing);
+    });
+  }
+
   for (final keyboardHeight in [190.0, 300.0]) {
     testWidgets(
       'edits a control with a $keyboardHeight px landscape keyboard',
@@ -89,39 +177,193 @@ void main() {
     expect(state.currentPage.controls.single.type, ControlType.values.last);
   });
 
-  testWidgets('toggle switches landscape editing orientation', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final requested = <List<dynamic>>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'SystemChrome.setPreferredOrientations') {
-          requested.add(call.arguments as List<dynamic>);
-        }
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+  for (final (left, right) in [(0.0, 80.0), (80.0, 0.0)]) {
+    testWidgets('delete control avoids landscape system insets $left/$right', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(800, 400);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = FakeViewPadding(top: 32, left: left, right: right);
+      tester.view.viewPadding = FakeViewPadding(
+        top: 32,
+        left: left,
+        right: right,
+      );
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+
+      final state = AppState(OscService())..editMode = true;
+      state.currentPage.orientation = PageOrientation.landscape;
+      state.currentPage.controls.add(
+        OscControl(id: 'test', type: ControlType.hSlider, name: 'Fader'),
+      );
+      addTearDown(state.dispose);
+      await tester.pumpWidget(OscMagicianApp(state: state));
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getCenter(find.byType(ControlWidget)));
+      await tester.pumpAndSettle();
+
+      final delete = find.byTooltip('Delete control');
+      final rect = tester.getRect(delete);
+      expect(rect.top, greaterThanOrEqualTo(32));
+      expect(rect.left, greaterThanOrEqualTo(left));
+      expect(rect.right, lessThanOrEqualTo(800 - right));
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+      expect(state.currentPage.controls, isEmpty);
+      expect(delete, findsNothing);
+    });
+  }
+
+  testWidgets(
+    'page orientation button beside add control switches current page',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = AppState(OscService())..editMode = true;
+      state.pages.add(OscPage(name: 'Page 2'));
+      addTearDown(state.dispose);
+      await tester.pumpWidget(OscMagicianApp(state: state));
+      await tester.pumpAndSettle();
+
+      final add = find.byTooltip('Add control');
+      final rotate = find.byTooltip('Switch page to landscape');
+      expect(
+        tester.getTopLeft(rotate).dx,
+        greaterThan(tester.getTopLeft(add).dx),
+      );
+      await tester.tap(rotate);
+      await tester.pumpAndSettle();
+      expect(state.pages.first.orientation, PageOrientation.landscape);
+      expect(state.pages.last.orientation, PageOrientation.portrait);
+
+      await tester.tap(find.byTooltip('Switch page to portrait'));
+      await tester.pumpAndSettle();
+      expect(state.pages.first.orientation, PageOrientation.portrait);
+
+      await tester.tap(find.byTooltip('Page options'));
+      await tester.pumpAndSettle();
+      expect(find.text('Switch to landscape'), findsNothing);
+      expect(find.text('Rename page'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'landscape editing starts in landscape and can be previewed upright',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final requested = <List<dynamic>>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
-        null,
-      ),
-    );
+        (call) async {
+          if (call.method == 'SystemChrome.setPreferredOrientations') {
+            requested.add(call.arguments as List<dynamic>);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
 
-    final state = AppState(OscService());
-    state.currentPage.orientation = PageOrientation.landscape;
-    addTearDown(state.dispose);
-    await tester.pumpWidget(OscMagicianApp(state: state));
-    state.toggleEditMode();
-    await tester.pumpAndSettle();
-    expect(requested.last.first, 'DeviceOrientation.portraitUp');
+      final state = AppState(OscService());
+      state.currentPage.orientation = PageOrientation.landscape;
+      addTearDown(state.dispose);
+      await tester.pumpWidget(OscMagicianApp(state: state));
+      state.toggleEditMode();
+      await tester.pumpAndSettle();
+      expect(requested.last, [
+        'DeviceOrientation.landscapeLeft',
+        'DeviceOrientation.landscapeRight',
+      ]);
+      expect(state.settings.editInPortrait, isFalse);
 
-    await tester.tap(find.byTooltip('Edit in landscape'));
-    await tester.pumpAndSettle();
-    expect(requested.last.first, 'DeviceOrientation.landscapeLeft');
-    expect(state.settings.editInPortrait, isFalse);
-    expect(find.byTooltip('Edit in portrait'), findsOneWidget);
-  });
+      await tester.tap(find.byTooltip('Edit in portrait'));
+      await tester.pumpAndSettle();
+      expect(requested.last.first, 'DeviceOrientation.portraitUp');
+      expect(state.settings.editInPortrait, isTrue);
+      expect(find.byTooltip('Edit in landscape'), findsOneWidget);
+    },
+  );
+
+  for (final (pageOrientation, portraitPreview, closeAction) in [
+    (PageOrientation.landscape, false, 'Save'),
+    (PageOrientation.landscape, true, 'back'),
+    (PageOrientation.portrait, false, 'Delete control'),
+  ]) {
+    testWidgets('control settings follow rotation and restore $pageOrientation '
+        'preview=$portraitPreview after $closeAction', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final requested = <List<dynamic>>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemChrome.setPreferredOrientations') {
+            requested.add(call.arguments as List<dynamic>);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 400);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final state = AppState(OscService());
+      state.currentPage.orientation = pageOrientation;
+      state.currentPage.controls.add(
+        OscControl(id: 'test', type: ControlType.hSlider, name: 'Fader'),
+      );
+      addTearDown(state.dispose);
+      await tester.pumpWidget(OscMagicianApp(state: state));
+      state.toggleEditMode();
+      if (portraitPreview) state.toggleEditInPortrait();
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(tester.getCenter(find.byType(ControlWidget)));
+      await tester.pumpAndSettle();
+      expect(requested.last, isEmpty);
+
+      tester.view.physicalSize = const Size(400, 800);
+      await tester.pumpAndSettle();
+      expect(find.text('OSC address'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      if (closeAction == 'back') {
+        await tester.binding.handlePopRoute();
+      } else {
+        final close = closeAction == 'Save'
+            ? find.text('Save')
+            : find.byTooltip(closeAction);
+        await tester.ensureVisible(close);
+        await tester.tap(close);
+      }
+      await tester.pumpAndSettle();
+      expect(
+        requested.last,
+        pageOrientation == PageOrientation.landscape && !portraitPreview
+            ? [
+                'DeviceOrientation.landscapeLeft',
+                'DeviceOrientation.landscapeRight',
+              ]
+            : [
+                'DeviceOrientation.portraitUp',
+                'DeviceOrientation.portraitDown',
+              ],
+      );
+    });
+  }
 
   testWidgets('settings open from the overflow menu', (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -190,6 +432,148 @@ void main() {
     expect(find.text(ControlType.hSlider.label), findsWidgets);
     expect(find.text('OSC address'), findsOneWidget);
   });
+
+  testWidgets('shape editor saves separate border, fill and opacity', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(OscService())..editMode = true;
+    final shape = OscControl(id: 'shape', type: ControlType.shape);
+    state.currentPage.controls.add(shape);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(OscMagicianApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(find.byType(ControlWidget)));
+    await tester.pumpAndSettle();
+
+    final border = find.byTooltip('Border color: Red');
+    await tester.ensureVisible(border);
+    await tester.tap(border);
+    final fill = find.byTooltip('Fill color: Blue');
+    await tester.ensureVisible(fill);
+    await tester.tap(fill);
+    final opacity = find.byType(Slider);
+    await tester.ensureVisible(opacity);
+    await tester.tapAt(tester.getCenter(opacity));
+    await tester.pumpAndSettle();
+    expect(find.text('Fill opacity: 50%'), findsOneWidget);
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(shape.color, Colors.red);
+    expect(shape.fillColor, Colors.blue);
+    expect(shape.fillOpacity, 0.5);
+    final restored = OscControl.fromJson(shape.toJson());
+    expect(restored.color.toARGB32(), Colors.red.toARGB32());
+    expect(restored.fillColor!.toARGB32(), Colors.blue.toARGB32());
+    expect(restored.fillOpacity, 0.5);
+    final stored = jsonDecode(
+      (await SharedPreferences.getInstance()).getString('project')!,
+    ) as Map<String, dynamic>;
+    final savedShape =
+        ((stored['pages'] as List).first as Map)['controls'] as List;
+    final persisted = OscControl.fromJson(
+      Map<String, dynamic>.from(savedShape.first as Map),
+    );
+    expect(persisted.fillColor!.toARGB32(), Colors.blue.toARGB32());
+    expect(persisted.fillOpacity, 0.5);
+
+    await tester.tapAt(tester.getCenter(find.byType(ControlWidget)));
+    await tester.pumpAndSettle();
+    final cancelFill = find.byTooltip('Fill color: Green');
+    await tester.ensureVisible(cancelFill);
+    await tester.tap(cancelFill);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(shape.fillColor, Colors.blue);
+
+    state.currentPage.controls[0] = restored;
+    state.updateControl(restored);
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(find.byType(ControlWidget)));
+    await tester.pumpAndSettle();
+    final selectedFill = find.byTooltip('Fill color: Blue');
+    await tester.ensureVisible(selectedFill);
+    final swatch = tester.widget<Container>(
+      find.descendant(of: selectedFill, matching: find.byType(Container)),
+    );
+    expect(
+      ((swatch.decoration! as BoxDecoration).border! as Border).top.color,
+      Colors.white,
+    );
+    final slider = find.byType(Slider);
+    await tester.ensureVisible(slider);
+    await tester.tapAt(tester.getTopLeft(slider) + const Offset(24, 24));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(restored.fillOpacity, 0);
+  });
+
+  testWidgets('filled shapes remain behind interactive controls', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(OscService());
+    final button = OscControl(id: 'button', type: ControlType.toggleButton);
+    final shape = OscControl(
+      id: 'shape',
+      type: ControlType.shape,
+      color: Colors.red,
+      fillColor: Colors.blue,
+      fillOpacity: 1,
+      gridW: 2,
+      gridH: 2,
+    );
+    state.currentPage.controls.addAll([button, shape]);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(OscMagicianApp(state: state));
+    await tester.pumpAndSettle();
+
+    final widgets = tester.widgetList<ControlWidget>(
+      find.byType(ControlWidget),
+    );
+    expect(widgets.map((widget) => widget.control.id), ['shape', 'button']);
+    final shapeWidget = find.byWidgetPredicate(
+      (widget) => widget is ControlWidget && widget.control.id == 'shape',
+    );
+    final container = tester.widget<Container>(
+      find.descendant(of: shapeWidget, matching: find.byType(Container)).first,
+    );
+    final decoration = container.decoration! as BoxDecoration;
+    expect(decoration.color!.toARGB32(), Colors.blue.toARGB32());
+    expect((decoration.border! as Border).top.color, Colors.red);
+
+    final buttonWidget = find.byWidgetPredicate(
+      (widget) => widget is ControlWidget && widget.control.id == 'button',
+    );
+    await tester.tapAt(tester.getCenter(buttonWidget));
+    await tester.pumpAndSettle();
+    expect(button.isOn, isTrue);
+  });
+
+  test(
+    'legacy shape fill follows its border and invalid opacity is rejected',
+    () {
+      final old = OscControl.fromJson({
+        'id': 'shape',
+        'type': 'shape',
+        'color': Colors.red.toARGB32(),
+      });
+      expect(old.fillColor, isNull);
+      expect(old.fillOpacity, 0.06);
+      expect(
+        () => OscControl.fromJson({
+          'id': 'shape',
+          'type': 'shape',
+          'fillOpacity': 1.1,
+        }),
+        throwsFormatException,
+      );
+    },
+  );
 
   testWidgets('long press selects a fully covered shape for editing', (
     tester,

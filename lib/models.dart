@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Number of columns/rows in the layout grid (portrait orientation).
 const int kGridCols = 8;
@@ -37,6 +37,8 @@ class OscControl {
     this.min = 0.0,
     this.max = 1.0,
     this.color = Colors.teal,
+    this.fillColor,
+    this.fillOpacity = 0.06,
     this.gridX = 0,
     this.gridY = 0,
     int? gridW,
@@ -55,6 +57,8 @@ class OscControl {
   double min;
   double max;
   Color color;
+  Color? fillColor;
+  double fillOpacity;
   int gridX;
   int gridY;
   int gridW;
@@ -102,6 +106,10 @@ class OscControl {
     'min': min,
     'max': max,
     'color': color.toARGB32(),
+    if (type == ControlType.shape) ...{
+      if (fillColor != null) 'fillColor': fillColor!.toARGB32(),
+      'fillOpacity': fillOpacity,
+    },
     'gridX': gridX,
     'gridY': gridY,
     'gridW': gridW,
@@ -121,12 +129,24 @@ class OscControl {
     min: (json['min'] as num?)?.toDouble() ?? 0.0,
     max: (json['max'] as num?)?.toDouble() ?? 1.0,
     color: Color(json['color'] as int? ?? Colors.teal.toARGB32()),
+    fillColor: json['fillColor'] == null
+        ? null
+        : Color(json['fillColor'] as int),
+    fillOpacity: _readFillOpacity(json),
     gridX: json['gridX'] as int? ?? 0,
     gridY: json['gridY'] as int? ?? 0,
     gridW: json['gridW'] as int?,
     gridH: json['gridH'] as int?,
     value: (json['value'] as num?)?.toDouble(),
   );
+
+  static double _readFillOpacity(Map<String, dynamic> json) {
+    final opacity = (json['fillOpacity'] as num?)?.toDouble() ?? 0.06;
+    if (!opacity.isFinite || opacity < 0 || opacity > 1) {
+      throw const FormatException('Shape fill opacity must be between 0 and 1');
+    }
+    return opacity;
+  }
 }
 
 class OscPage {

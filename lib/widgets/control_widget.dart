@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
 
@@ -167,7 +167,7 @@ class _ControlWidgetState extends State<ControlWidget> {
   Widget _buildShape() {
     return Container(
       decoration: BoxDecoration(
-        color: c.color.withValues(alpha: 0.06),
+        color: (c.fillColor ?? c.color).withValues(alpha: c.fillOpacity),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: c.color, width: 2),
       ),
@@ -396,8 +396,9 @@ class _KnobPainter extends CustomPainter {
         text: label,
         style: TextStyle(color: color, fontSize: 10),
       ),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    )
+      ..textDirection = TextDirection.ltr
+      ..layout();
     tp.paint(canvas, center + Offset(-tp.width / 2, radius - tp.height + 4));
   }
 

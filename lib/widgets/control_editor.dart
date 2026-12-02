@@ -1,20 +1,20 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
 
-const _palette = <Color>[
-  Colors.teal,
-  Colors.cyan,
-  Colors.blue,
-  Colors.indigo,
-  Colors.purple,
-  Colors.pink,
-  Colors.red,
-  Colors.orange,
-  Colors.amber,
-  Colors.lime,
-  Colors.green,
-  Colors.white,
+const _palette = <(String, Color)>[
+  ('Teal', Colors.teal),
+  ('Cyan', Colors.cyan),
+  ('Blue', Colors.blue),
+  ('Indigo', Colors.indigo),
+  ('Purple', Colors.purple),
+  ('Pink', Colors.pink),
+  ('Red', Colors.red),
+  ('Orange', Colors.orange),
+  ('Amber', Colors.amber),
+  ('Lime', Colors.lime),
+  ('Green', Colors.green),
+  ('White', Colors.white),
 ];
 
 /// Bottom sheet for editing a control's properties.
@@ -28,6 +28,7 @@ Future<String?> showControlEditor(
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (context) => _ControlEditor(
       control: control,
       gridCols: gridCols,
@@ -57,6 +58,8 @@ class _ControlEditorState extends State<_ControlEditor> {
   late final TextEditingController _min;
   late final TextEditingController _max;
   late Color _color;
+  late Color? _fillColor;
+  late double _fillOpacity;
   late int _gridX, _gridY, _gridW, _gridH;
   late bool _receiveOscText;
 
@@ -70,6 +73,8 @@ class _ControlEditorState extends State<_ControlEditor> {
     _min = TextEditingController(text: _num(c.min));
     _max = TextEditingController(text: _num(c.max));
     _color = c.color;
+    _fillColor = c.fillColor;
+    _fillOpacity = c.fillOpacity;
     _receiveOscText = c.receiveOscText;
     _gridX = c.gridX;
     _gridY = c.gridY;
@@ -99,6 +104,10 @@ class _ControlEditorState extends State<_ControlEditor> {
     c.min = double.tryParse(_min.text.replaceAll(',', '.')) ?? c.min;
     c.max = double.tryParse(_max.text.replaceAll(',', '.')) ?? c.max;
     c.color = _color;
+    if (c.type == ControlType.shape) {
+      c.fillColor = _fillColor;
+      c.fillOpacity = _fillOpacity;
+    }
     c.gridX = _gridX;
     c.gridY = _gridY;
     c.gridW = _gridW;
@@ -130,6 +139,40 @@ class _ControlEditorState extends State<_ControlEditor> {
               ? () => setState(() => onChanged(value + 1))
               : null,
         ),
+      ],
+    );
+  }
+
+  Widget _colorPalette(
+    String label,
+    Color selected,
+    ValueChanged<Color> onChanged,
+  ) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final (name, color) in _palette)
+          Tooltip(
+            message: '$label: $name',
+            child: GestureDetector(
+              onTap: () => onChanged(color),
+              child: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected.toARGB32() == color.toARGB32()
+                        ? Colors.white
+                        : Colors.transparent,
+                    width: 3,
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -232,32 +275,31 @@ class _ControlEditorState extends State<_ControlEditor> {
               ),
             ],
             const SizedBox(height: 16),
-            const Text('Color'),
+            Text(c.type == ControlType.shape ? 'Border color' : 'Color'),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final color in _palette)
-                  GestureDetector(
-                    onTap: () => setState(() => _color = color),
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: color,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _color == color
-                              ? Colors.white
-                              : Colors.transparent,
-                          width: 3,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            _colorPalette(
+              c.type == ControlType.shape ? 'Border color' : 'Color',
+              _color,
+              (color) => setState(() => _color = color),
             ),
+            if (c.type == ControlType.shape) ...[
+              const SizedBox(height: 16),
+              const Text('Fill color'),
+              const SizedBox(height: 8),
+              _colorPalette(
+                'Fill color',
+                _fillColor ?? _color,
+                (color) => setState(() => _fillColor = color),
+              ),
+              const SizedBox(height: 16),
+              Text('Fill opacity: ${(_fillOpacity * 100).round()}%'),
+              Slider(
+                value: _fillOpacity,
+                divisions: 100,
+                label: '${(_fillOpacity * 100).round()}%',
+                onChanged: (value) => setState(() => _fillOpacity = value),
+              ),
+            ],
             const SizedBox(height: 16),
             const Text('Position & size (grid cells)'),
             Wrap(

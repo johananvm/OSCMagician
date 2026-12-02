@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
@@ -64,12 +64,18 @@ class SurfacePage extends StatelessWidget {
     OscControl control,
   ) async {
     final page = state.currentPage;
-    final result = await showControlEditor(
-      context,
-      control,
-      gridCols: page.gridCols,
-      gridRows: page.gridRows,
-    );
+    state.setControlEditorOpen(true);
+    String? result;
+    try {
+      result = await showControlEditor(
+        context,
+        control,
+        gridCols: page.gridCols,
+        gridRows: page.gridRows,
+      );
+    } finally {
+      state.setControlEditorOpen(false);
+    }
     if (result == 'delete') {
       state.removeControl(control);
     } else if (result == 'ok') {
@@ -175,8 +181,6 @@ class SurfacePage extends StatelessWidget {
     AppState state,
     int index,
   ) async {
-    final page = state.pages[index];
-    final isLandscape = page.orientation == PageOrientation.landscape;
     final action = await showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
@@ -188,17 +192,6 @@ class SurfacePage extends StatelessWidget {
                 leading: const Icon(Icons.edit),
                 title: const Text('Rename page'),
                 onTap: () => Navigator.pop(context, 'rename'),
-              ),
-              ListTile(
-                leading: Icon(
-                  isLandscape
-                      ? Icons.stay_current_portrait
-                      : Icons.stay_current_landscape,
-                ),
-                title: Text(
-                  isLandscape ? 'Switch to portrait' : 'Switch to landscape',
-                ),
-                onTap: () => Navigator.pop(context, 'orientation'),
               ),
               if (state.pages.length > 1)
                 ListTile(
@@ -214,11 +207,6 @@ class SurfacePage extends StatelessWidget {
     if (!context.mounted) return;
     if (action == 'delete') {
       state.removePage(index);
-    } else if (action == 'orientation') {
-      state.setPageOrientation(
-        index,
-        isLandscape ? PageOrientation.portrait : PageOrientation.landscape,
-      );
     } else if (action == 'rename') {
       final controller = TextEditingController(text: state.pages[index].name);
       final name = await showDialog<String>(
@@ -260,6 +248,23 @@ class SurfacePage extends StatelessWidget {
                     icon: const Icon(Icons.add),
                     tooltip: 'Add control',
                     onPressed: () => _addControl(context, state),
+                  ),
+                if (state.editMode)
+                  IconButton(
+                    icon: Icon(
+                      page.orientation == PageOrientation.landscape
+                          ? Icons.screen_rotation
+                          : Icons.screen_rotation_alt,
+                    ),
+                    tooltip: page.orientation == PageOrientation.landscape
+                        ? 'Switch page to portrait'
+                        : 'Switch page to landscape',
+                    onPressed: () => state.setPageOrientation(
+                      state.currentPageIndex,
+                      page.orientation == PageOrientation.landscape
+                          ? PageOrientation.portrait
+                          : PageOrientation.landscape,
+                    ),
                   ),
                 if (state.editMode &&
                     page.orientation == PageOrientation.landscape)
@@ -366,6 +371,8 @@ class SurfacePage extends StatelessWidget {
                                 ),
                                 onMoved: (x, y) =>
                                     state.moveControl(control, x, y),
+                                onResized: (w, h) =>
+                                    state.resizeControl(control, w, h),
                               )
                             : ControlWidget(
                                 control: control,
@@ -408,9 +415,9 @@ class SurfacePage extends StatelessWidget {
                                         radius: 10,
                                         backgroundColor:
                                             i == state.currentPageIndex
-                                            ? Theme.of(
-                                                context,
-                                              ).colorScheme.primary
+                                            ? Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
                                             : Colors.white24,
                                         child: Text(
                                           '${i + 1}',
@@ -525,6 +532,7 @@ class _EditableControl extends StatefulWidget {
     required this.onTap,
     required this.onLongPress,
     required this.onMoved,
+    required this.onResized,
   });
 
   final OscControl control;
@@ -533,6 +541,7 @@ class _EditableControl extends StatefulWidget {
   final VoidCallback onTap;
   final void Function(Offset position) onLongPress;
   final void Function(int gridX, int gridY) onMoved;
+  final void Function(int gridW, int gridH) onResized;
 
   @override
   State<_EditableControl> createState() => _EditableControlState();
@@ -541,6 +550,16 @@ class _EditableControl extends StatefulWidget {
 class _EditableControlState extends State<_EditableControl> {
   double _dx = 0, _dy = 0;
   int _startX = 0, _startY = 0;
+  Offset _resizeStart = Offset.zero;
+  int _startW = 0, _startH = 0;
+
+  void _resize(Offset position) {
+    final delta = position - _resizeStart;
+    widget.onResized(
+      _startW + (delta.dx / widget.cellW).round(),
+      _startH + (delta.dy / widget.cellH).round(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -603,6 +622,48 @@ class _EditableControlState extends State<_EditableControl> {
                     Icons.edit,
                     size: 15,
                     color: Colors.black87,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Tooltip(
+              message: 'Resize control',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {},
+                onPanDown: (details) {
+                  _resizeStart = details.globalPosition;
+                  _startW = widget.control.gridW;
+                  _startH = widget.control.gridH;
+                },
+                onPanStart: (details) => _resize(details.globalPosition),
+                onPanUpdate: (details) => _resize(details.globalPosition),
+                child: SizedBox(
+                  width: (widget.cellW * widget.control.gridW / 2).clamp(
+                    0.0,
+                    32.0,
+                  ),
+                  height: (widget.cellH * widget.control.gridH / 2).clamp(
+                    0.0,
+                    32.0,
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Icon(
+                        Icons.open_in_full,
+                        size: 18,
+                        color: Colors.black87,
+                      ),
+                    ),
                   ),
                 ),
               ),

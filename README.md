@@ -31,13 +31,16 @@ The [privacy policy](website/privacy.html) describes how the app handles data.
 - **Meters**: horizontal and vertical level meters (green to red) that show
   values received on their OSC address.
 - **Labels and shapes**: multiline text and bordered boxes to annotate and group
-  controls. Labels can optionally display incoming OSC strings.
+  controls. Shapes have separate border and fill colors and adjustable fill
+  opacity; controls remain visible above them. Labels can optionally display
+  incoming OSC strings.
 - **Two-way sync**: incoming OSC messages on a control's address update that
   control, so the surface follows changes made elsewhere. OSC bundles are
   supported; their messages are processed immediately without scheduling
   bundle timetags.
 - **Multiple pages**, each in portrait or landscape. Landscape pages can be
-  edited with the phone held upright for easier typing.
+  manually previewed upright in edit mode. Control settings follow the phone's
+  orientation, and the surface orientation is restored when they close.
 - **Fullscreen play mode** to hide the bars while performing.
 - **Import and export** all pages and settings as a JSON file.
 
@@ -47,13 +50,15 @@ The [privacy policy](website/privacy.html) describes how the app handles data.
    should receive OSC. Set the listen port for incoming messages; the device's
    own IP address is shown there too.
 2. Tap the **pencil** to enter edit mode, then **+** to add a control.
-3. Drag controls to move them, and tap one to change its name, OSC address,
-   value range, color, position and size.
+3. Drag controls to move them, drag their bottom-right handles to resize them,
+   and tap one to change its name, OSC address, value range, color, position
+   and size.
    To edit a shape behind another control, long-press the overlap and select
    the shape. Its position and size can also be changed in the editor.
 4. Tap **play** to use the surface. Use the bar at the bottom to switch or add
-   pages, and **⋮ (page options)** in edit mode to rename a page, delete it or
-   switch its orientation.
+   pages, and **⋮ (page options)** in edit mode to rename or delete a page.
+   Use the orientation button beside **+** at the top to switch the current
+   page between portrait and landscape.
 
 To update a label remotely, enable **Update text from OSC** in its editor and
 set the receive address. The first string argument of a matching message
@@ -62,7 +67,7 @@ Increase the label's grid height to give the text more room.
 
 ## Building from source
 
-Requires Flutter 3.41.9 (the version used by CI).
+Requires Flutter 3.47 or newer. CI uses Flutter 3.50.1.
 
 ```sh
 flutter pub get

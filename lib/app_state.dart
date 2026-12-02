@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,6 +19,7 @@ class AppState extends ChangeNotifier {
   final List<OscPage> pages = [OscPage(name: 'Page 1')];
   int currentPageIndex = 0;
   bool editMode = false;
+  bool _controlEditorOpen = false;
   bool hideBars = false;
   List<String> localIps = [];
 
@@ -81,7 +82,10 @@ class AppState extends ChangeNotifier {
 
   void toggleEditMode() {
     editMode = !editMode;
-    if (editMode) hideBars = false;
+    if (editMode) {
+      hideBars = false;
+      settings.editInPortrait = false;
+    }
     _applyOrientation();
     notifyListeners();
     _save();
@@ -92,6 +96,11 @@ class AppState extends ChangeNotifier {
     _applyOrientation();
     notifyListeners();
     _save();
+  }
+
+  void setControlEditorOpen(bool open) {
+    _controlEditorOpen = open;
+    _applyOrientation();
   }
 
   void toggleHideBars() {
@@ -149,6 +158,17 @@ class AppState extends ChangeNotifier {
     final page = currentPage;
     control.gridX = gridX.clamp(0, page.gridCols - control.gridW);
     control.gridY = gridY.clamp(0, page.gridRows - control.gridH);
+    notifyListeners();
+    _saveDebounced();
+  }
+
+  void resizeControl(OscControl control, int gridW, int gridH) {
+    final page = currentPage;
+    final width = gridW.clamp(1, page.gridCols - control.gridX);
+    final height = gridH.clamp(1, page.gridRows - control.gridY);
+    if (width == control.gridW && height == control.gridH) return;
+    control.gridW = width;
+    control.gridH = height;
     notifyListeners();
     _saveDebounced();
   }
@@ -218,7 +238,10 @@ class AppState extends ChangeNotifier {
   }
 
   void _applyOrientation() {
-    // Optionally edit landscape pages in portrait: more room for typing.
+    if (_controlEditorOpen) {
+      SystemChrome.setPreferredOrientations([]);
+      return;
+    }
     final landscape =
         currentPage.orientation == PageOrientation.landscape &&
         !(editMode && settings.editInPortrait);
