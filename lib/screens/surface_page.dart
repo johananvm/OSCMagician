@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -13,8 +13,168 @@ import 'settings_page.dart';
 
 /// The OSC control surface: a grid of controls with edit/play modes
 /// and page navigation at the bottom.
-class SurfacePage extends StatelessWidget {
+class SurfacePage extends StatefulWidget {
   const SurfacePage({super.key});
+
+  @override
+  State<SurfacePage> createState() => _SurfacePageState();
+}
+
+class _SurfacePageState extends State<SurfacePage> {
+  bool _exitDialogOpen = false;
+  bool _tutorialOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && context.read<AppState>().showWelcomeTutorial) {
+        _showTutorial();
+      }
+    });
+  }
+
+  Future<void> _confirmExit() async {
+    if (_exitDialogOpen) return;
+    _exitDialogOpen = true;
+    try {
+      final exit = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Exit OSC Magician?'),
+          content: const Text('Do you want to exit the app?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('No'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Yes'),
+            ),
+          ],
+        ),
+      );
+      if (exit == true) await SystemNavigator.pop();
+    } finally {
+      _exitDialogOpen = false;
+    }
+  }
+
+  Future<void> _showTutorial() async {
+    if (_tutorialOpen) return;
+    _tutorialOpen = true;
+    final state = context.read<AppState>();
+    OscControl? tutorialControl;
+    var step = 0;
+    try {
+      while (step < 4) {
+        if (!mounted) return;
+        final action = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => AlertDialog(
+            title: Text('Getting started (${step + 1}/4)'),
+            content: SingleChildScrollView(
+              child: Text(switch (step) {
+                0 =>
+                  'Connect to your OSC software: enter its IP address and '
+                      'port in Settings. Set the listen port for feedback, '
+                      'then tap Apply.',
+                1 =>
+                  'Build a surface by switching to edit mode with the '
+                      'pencil. Each page has its own layout.',
+                2 =>
+                  'Add a slider, button, knob, meter, label or shape. '
+                      'You can drag controls to move them and drag their '
+                      'bottom-right handles to resize them.',
+                _ =>
+                  'Tap a control in edit mode to set its OSC address and '
+                      'other properties. Switch to play mode to use it. '
+                      'Find this guide again under Help in the menu.',
+              }),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'skip'),
+                child: const Text('Skip'),
+              ),
+              if (step > 0)
+                TextButton(
+                  onPressed: () => Navigator.pop(context, 'back'),
+                  child: const Text('Back'),
+                ),
+              if (step == 0 || step == 2 || step == 3)
+                TextButton(
+                  onPressed: () => Navigator.pop(context, 'next'),
+                  child: Text(step == 3 ? 'Done' : 'Next'),
+                ),
+              if (step == 3 && tutorialControl != null)
+                TextButton(
+                  onPressed: () => Navigator.pop(context, 'edit'),
+                  child: const Text('Edit control'),
+                ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, 'action'),
+                child: Text(switch (step) {
+                  0 => 'Open settings',
+                  1 => 'Enter edit mode',
+                  2 => 'Add control',
+                  _ => 'Play surface',
+                }),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (action == null || action == 'skip') break;
+        if (action == 'back') {
+          step--;
+        } else if (action == 'next') {
+          step++;
+        } else if (action == 'edit' && tutorialControl != null) {
+          await _editControl(context, state, tutorialControl);
+          if (!state.currentPage.controls.contains(tutorialControl)) {
+            tutorialControl = null;
+          }
+        } else if (step == 0) {
+          await Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
+          step++;
+        } else if (step == 1) {
+          if (!state.editMode) state.toggleEditMode();
+          step++;
+        } else if (step == 2) {
+          final controls = state.currentPage.controls;
+          final count = controls.length;
+          await _addControl(context, state);
+          if (controls.length > count) {
+            tutorialControl = controls.last;
+            step++;
+          }
+        } else {
+          if (state.editMode) state.toggleEditMode();
+          step++;
+        }
+      }
+      if (mounted && state.showWelcomeTutorial) {
+        try {
+          await state.dismissWelcomeTutorial();
+        } catch (error) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Could not save tutorial preference: $error'),
+              ),
+            );
+          }
+        }
+      }
+    } finally {
+      _tutorialOpen = false;
+    }
+  }
 
   Future<void> _addControl(BuildContext context, AppState state) async {
     final type = await showModalBottomSheet<ControlType>(
@@ -236,6 +396,21 @@ class SurfacePage extends StatelessWidget {
     final page = state.currentPage;
     final fullscreen = state.hideBars && !state.editMode;
 
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _confirmExit();
+      },
+      child: _buildSurface(context, state, page, fullscreen),
+    );
+  }
+
+  Widget _buildSurface(
+    BuildContext context,
+    AppState state,
+    OscPage page,
+    bool fullscreen,
+  ) {
     return Scaffold(
       resizeToAvoidBottomInset: false,
       appBar: fullscreen
@@ -294,6 +469,7 @@ class SurfacePage extends StatelessWidget {
                   onSelected: (action) {
                     if (action == 'export') _export(context, state);
                     if (action == 'import') _import(context, state);
+                    if (action == 'help') _showTutorial();
                     if (action == 'settings') {
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -318,6 +494,13 @@ class SurfacePage extends StatelessWidget {
                       ),
                     ),
                     PopupMenuDivider(),
+                    PopupMenuItem(
+                      value: 'help',
+                      child: ListTile(
+                        leading: Icon(Icons.help_outline),
+                        title: Text('Help & tutorial'),
+                      ),
+                    ),
                     PopupMenuItem(
                       value: 'settings',
                       child: ListTile(
@@ -415,9 +598,9 @@ class SurfacePage extends StatelessWidget {
                                         radius: 10,
                                         backgroundColor:
                                             i == state.currentPageIndex
-                                            ? Theme.of(context)
-                                                  .colorScheme
-                                                  .primary
+                                            ? Theme.of(
+                                                context,
+                                              ).colorScheme.primary
                                             : Colors.white24,
                                         child: Text(
                                           '${i + 1}',

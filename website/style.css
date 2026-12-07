@@ -78,6 +78,11 @@ figcaption span { color: var(--muted); }
 .policy h2 { font-size: 26px; }
 .policy section p, .policy section ul { margin-top: 16px; color: var(--muted); }
 .policy section a { color: var(--accent); text-underline-offset: 3px; }
+.help-intro { margin-top: 20px; color: var(--muted); font-size: 18px; }
+.help details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+.help section h2 + details { margin-top: 16px; border-top: 1px solid var(--line); }
+.help summary { cursor: pointer; font-weight: 650; }
+.help details p { padding-left: 20px; }
 :focus-visible { outline: 3px solid #168a78; outline-offset: 4px; }
 
 @media (max-width: 800px) {

@@ -18,10 +18,11 @@ the new app.
 
 ## Website
 
-The static single-page website is in [website/](website/). Open
+The static website is in [website/](website/). Open
 [`index.html`](website/index.html) in a browser to preview it. Its example
 screenshots show a custom surface rendered by the app.
-The [privacy policy](website/privacy.html) describes how the app handles data.
+The [help page](website/help.html) answers common questions, and the
+[privacy policy](website/privacy.html) describes how the app handles data.
 
 ## Features
 
@@ -46,6 +47,10 @@ The [privacy policy](website/privacy.html) describes how the app handles data.
 
 ## Usage
 
+New installations can follow the interactive getting-started guide. Reopen it
+at any time via **⋮ → Help & tutorial**; its steps can open settings, add and
+edit a control, and switch to play mode.
+
 1. Open **⋮ → Settings** and enter the IP address and port of the device that
    should receive OSC. Set the listen port for incoming messages; the device's
    own IP address is shown there too.
@@ -65,6 +70,11 @@ set the receive address. The first string argument of a matching message
 replaces the label text; newline characters and wrapping create multiple lines.
 Increase the label's grid height to give the text more room.
 
+Press Back on the main surface to confirm before exiting the app.
+
+The proposed Google Play listing and keyword research are in
+[play-store-optimization.md](play-store-optimization.md).
+
 ## Building from source
 
 Requires Flutter 3.47 or newer. CI uses Flutter 3.50.1.
@@ -80,6 +90,8 @@ flutter build appbundle --release
 Without `android/key.properties`, release builds are signed with the debug key.
 The Android release workflow builds both an APK for direct installation and a
 signed app bundle (`.aab`) for Google Play, and attaches both to tagged releases.
+For a versioned release, add notes in `.github/release-notes/vX.Y.Z.md`;
+the release workflow includes them alongside the generated GitHub notes.
 
 ## License
 

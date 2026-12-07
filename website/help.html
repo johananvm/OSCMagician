@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Get help setting up OSC Magician, building surfaces, and troubleshooting OSC connections.">
+  <meta name="theme-color" content="#f4f3ed">
+  <title>Help and FAQ — OSC Magician</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="index.html" aria-label="OSC Magician home">
+        <img src="assets/logo.svg" alt="" width="40" height="40">
+        <span>OSC Magician</span>
+      </a>
+      <a class="text-link" href="index.html">Back to home</a>
+    </div>
+  </header>
+
+  <main class="wrap section policy help">
+    <p class="kicker">HERE TO HELP</p>
+    <h1>Help &amp; FAQ</h1>
+    <p class="help-intro">Find answers to common questions about connecting your setup and building your first control surface.</p>
+
+    <section>
+      <h2>Getting started</h2>
+      <details>
+        <summary>What is OSC Magician?</summary>
+        <p>OSC Magician is an Android app for creating custom control surfaces. It sends and receives Open Sound Control (OSC) messages over UDP, so you can work with OSC-compatible software and hardware such as mixers, DAWs, and lighting software.</p>
+      </details>
+      <details>
+        <summary>How do I connect to my OSC software or device?</summary>
+        <p>Open <strong>⋮ → Settings</strong> in the app. Enter the IP address and OSC receive port of the software or device you want to control. Set the listen port for incoming messages and tap <strong>Apply</strong>. Configure your other device to send feedback to the IP address and listen port shown under <strong>This device</strong>.</p>
+      </details>
+      <details>
+        <summary>Where can I find the in-app tutorial?</summary>
+        <p>Open <strong>⋮ → Help &amp; tutorial</strong> on the main surface. The guide can help you open settings, add and edit a control, and switch to play mode.</p>
+      </details>
+      <details>
+        <summary>Does the app work with my mixer, DAW, or lighting software?</summary>
+        <p>It can communicate with software and devices that support OSC over UDP. Check the other product’s documentation for its OSC support, network settings, addresses, and expected values. Compatibility with every product is not guaranteed.</p>
+      </details>
+    </section>
+
+    <section>
+      <h2>Building your surface</h2>
+      <details>
+        <summary>How do I add and arrange controls?</summary>
+        <p>Tap the pencil to enter edit mode, then tap <strong>+</strong> and choose a control. Drag it to move it, drag its bottom-right handle to resize it, or tap it to edit its settings. Tap play when you’re ready to use the surface.</p>
+      </details>
+      <details>
+        <summary>How do I choose an OSC address or value range?</summary>
+        <p>In edit mode, tap the control and set its OSC address and, for numeric controls, its minimum and maximum values. Use the address and values expected by the receiving software or device, then save the control.</p>
+      </details>
+      <details>
+        <summary>How do I show incoming values or text?</summary>
+        <p>Add a horizontal or vertical meter and set its OSC address to match the messages you receive. To display text, add a label, enable <strong>Update text from OSC</strong>, and set its receive address. The first string argument of a matching message updates the label.</p>
+      </details>
+      <details>
+        <summary>How do I create more pages or change orientation?</summary>
+        <p>In edit mode, use the add-page button at the bottom to create a page. Use the bottom bar to switch pages, and the page options button to rename or delete one. The orientation button beside <strong>+</strong> changes the current page between portrait and landscape.</p>
+      </details>
+      <details>
+        <summary>How do I save or transfer my setup?</summary>
+        <p>Your pages and settings are saved on your device. Use <strong>⋮ → Export screens</strong> to save a JSON file and <strong>⋮ → Import screens</strong> to load one. Exported files contain your settings and connection details, so share them carefully.</p>
+      </details>
+    </section>
+
+    <section>
+      <h2>Troubleshooting</h2>
+      <details>
+        <summary>Why isn’t my control working?</summary>
+        <p>Make sure both devices can reach each other on the network, OSC is enabled on the receiving device, and the target IP address and port in Settings are correct. Check that the control’s OSC address and value range match what your software expects. Firewalls or network isolation can also block UDP traffic.</p>
+      </details>
+      <details>
+        <summary>Why aren’t incoming values updating my controls?</summary>
+        <p>Check that the other device sends OSC to the IP address shown under <strong>This device</strong> and the app’s listen port. The incoming OSC address must match the control’s address; numeric controls and meters need numeric values, while labels need OSC text enabled and a string argument. Check Settings for any listen-port error.</p>
+      </details>
+      <details>
+        <summary>Is my OSC connection encrypted?</summary>
+        <p>The app does not encrypt OSC messages. Use a trusted network and avoid sending sensitive information. See the <a href="privacy.html">privacy policy</a> for more details.</p>
+      </details>
+    </section>
+
+    <section class="help-contact">
+      <h2>Still have a question?</h2>
+      <p>Email us at <a href="mailto:info@oscmagician.com?subject=OSC%20Magician%20help">info@oscmagician.com</a>. For connection problems, include your device, the software you’re connecting to, and what you’ve already tried. Please don’t send sensitive network details.</p>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <span>OSC Magician</span>
+    <div><a href="index.html">Home</a><a href="privacy.html">Privacy policy</a><a href="https://github.com/johananvm/OSCMagician">Source on GitHub ↗</a></div>
+  </footer>
+</body>
+</html>

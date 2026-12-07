@@ -22,6 +22,7 @@ class AppState extends ChangeNotifier {
   bool _controlEditorOpen = false;
   bool hideBars = false;
   List<String> localIps = [];
+  bool showWelcomeTutorial = false;
 
   OscPage get currentPage => pages[currentPageIndex];
   String? get oscError => _osc.lastError;
@@ -323,6 +324,8 @@ class AppState extends ChangeNotifier {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('project');
+    showWelcomeTutorial =
+        raw == null && !(prefs.getBool('welcomeTutorialDismissed') ?? false);
     if (raw == null) return;
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
@@ -338,6 +341,14 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       // Corrupt save: start fresh.
     }
+  }
+
+  Future<void> dismissWelcomeTutorial() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setBool('welcomeTutorialDismissed', true)) {
+      throw StateError('Could not save tutorial preference');
+    }
+    showWelcomeTutorial = false;
   }
 
   @override
