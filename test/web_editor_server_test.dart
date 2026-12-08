@@ -18,6 +18,7 @@ void main() {
     () async {
       SharedPreferences.setMockInitialValues({});
       final state = AppState(OscService());
+      state.webEditorLandscapeAspectRatio = 2.4;
       state.currentPage.controls.add(
         OscControl(id: 'fader', type: ControlType.hSlider, value: 0.1),
       );
@@ -62,6 +63,7 @@ void main() {
         code: server.accessCode,
       );
       final snapshot = jsonDecode(response.$2) as Map<String, dynamic>;
+      expect(snapshot['landscapeAspectRatio'], 2.4);
       final project = snapshot['project'] as Map<String, dynamic>;
       final pages = project['pages'] as List;
       final control = ((pages.first as Map)['controls'] as List).first as Map;
@@ -80,11 +82,9 @@ void main() {
       expect(state.currentPage.controls.first.name, 'Volume');
       expect(state.currentPage.controls.first.value, 0.75);
       expect(state.settings.targetPort, 8123);
-      final persisted =
-          jsonDecode(
-                (await SharedPreferences.getInstance()).getString('project')!,
-              )
-              as Map;
+      final persisted = jsonDecode(
+        (await SharedPreferences.getInstance()).getString('project')!,
+      ) as Map;
       expect((persisted['settings'] as Map)['targetPort'], 8123);
 
       final stale = await request(
@@ -152,5 +152,59 @@ void main() {
       expect(await request(), 401);
     }
     expect(await request(), 429);
+  });
+
+  test('web editor reuses its port across server instances', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(OscService());
+    addTearDown(state.dispose);
+    final first = WebEditorServer(state);
+    await first.start();
+    final firstPort = first.port;
+    await first.close();
+
+    final second = WebEditorServer(state);
+    await second.start();
+    addTearDown(second.close);
+    expect(second.port, firstPort);
+    expect(
+      (await SharedPreferences.getInstance()).getInt('webEditorPort'),
+      firstPort,
+    );
+  });
+
+  test('web editor port remains readable while and after closing', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(OscService());
+    addTearDown(state.dispose);
+    final server = WebEditorServer(state);
+    await server.start();
+    final port = server.port;
+    final closing = server.close();
+    expect(server.port, port);
+    await closing;
+    expect(server.port, port);
+  });
+
+  test('web editor chooses a new port if the saved port is in use', () async {
+    SharedPreferences.setMockInitialValues({});
+    final occupied = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
+    addTearDown(occupied.close);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('webEditorPort', occupied.port);
+    final state = AppState(OscService());
+    addTearDown(state.dispose);
+    final server = WebEditorServer(state);
+    await server.start();
+    addTearDown(server.close);
+
+    expect(server.port, isNot(occupied.port));
+    expect(prefs.getInt('webEditorPort'), server.port);
+    final replacementPort = server.port;
+    await server.close();
+    final next = WebEditorServer(state);
+    await next.start();
+    addTearDown(next.close);
+    expect(next.port, replacementPort);
   });
 }

@@ -25,6 +25,7 @@ class AppState extends ChangeNotifier {
   bool _controlEditorOpen = false;
   bool get controlEditorOpen => _controlEditorOpen;
   bool hideBars = false;
+  double? webEditorLandscapeAspectRatio;
   List<String> localIps = [];
   bool showWelcomeTutorial = false;
 
@@ -50,13 +51,20 @@ class AppState extends ChangeNotifier {
     final server = WebEditorServer(this);
     await server.start();
     _webEditor = server;
-    await refreshLocalIps();
+    try {
+      await refreshLocalIps();
+    } catch (_) {
+      _webEditor = null;
+      await server.close();
+      rethrow;
+    }
   }
 
   Future<void> stopWebEditor() async {
     final server = _webEditor;
-    _webEditor = null;
-    await server?.close();
+    if (server == null) return;
+    await server.close();
+    if (identical(_webEditor, server)) _webEditor = null;
     notifyListeners();
   }
 

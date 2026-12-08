@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_state.dart';
 import 'models.dart';
@@ -16,17 +17,47 @@ class WebEditorServer {
   HttpServer? _server;
   late final String accessCode;
   late final String _html;
+  late final int port;
   bool _saving = false;
   final Map<String, ({int failures, DateTime? blockedUntil})> _accessAttempts =
       {};
-
-  int get port => _server!.port;
 
   Future<void> start() async {
     _html = await rootBundle.loadString('assets/web_editor.html');
     final random = Random.secure();
     accessCode = random.nextInt(1000000).toString().padLeft(6, '0');
-    _server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
+    final prefs = await SharedPreferences.getInstance();
+    final savedPort = prefs.getInt('webEditorPort') ?? 0;
+    try {
+      _server = await HttpServer.bind(InternetAddress.anyIPv4, savedPort);
+    } on SocketException catch (error) {
+      final addressInUse = Platform.isWindows
+          ? 10048
+          : Platform.isLinux || Platform.isAndroid
+          ? 98
+          : 48;
+      final sameProcessConflict =
+          error.osError?.errorCode == -1 &&
+          error.osError?.message ==
+              'The shared flag to bind() needs to be `true` if binding multiple times on the same (address, port) combination.';
+      if (savedPort == 0 ||
+          (error.osError?.errorCode != addressInUse && !sameProcessConflict)) {
+        rethrow;
+      }
+      _server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
+    }
+    port = _server!.port;
+    if (port != savedPort) {
+      try {
+        if (!await prefs.setInt('webEditorPort', port)) {
+          throw StateError('Could not remember the web editor port');
+        }
+      } catch (_) {
+        await _server!.close(force: true);
+        _server = null;
+        rethrow;
+      }
+    }
     _server!.listen(_handle);
   }
 
@@ -85,6 +116,7 @@ class WebEditorServer {
             _json(response, {
               'base': snapshot,
               'project': jsonDecode(snapshot),
+              'landscapeAspectRatio': state.webEditorLandscapeAspectRatio,
             });
           } else if (request.method == 'PUT') {
             if (_saving || state.controlEditorOpen) {
@@ -132,6 +164,7 @@ class WebEditorServer {
                   _json(response, {
                     'base': snapshot,
                     'project': jsonDecode(snapshot),
+                    'landscapeAspectRatio': state.webEditorLandscapeAspectRatio,
                   });
                 } finally {
                   _saving = false;

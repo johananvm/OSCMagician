@@ -8,21 +8,55 @@
   :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #10191a; color: #e2eeee; }
   body { margin: 0; } main { max-width: 1100px; margin: auto; padding: 1rem; }
   h1 { margin-bottom: .25rem; } h2 { margin-top: 0; } p { line-height: 1.45; }
-  section, .control { background: #1c2a2a; border: 1px solid #3a5553; border-radius: .7rem; padding: 1rem; margin: 1rem 0; }
+  section, dialog { background: #1c2a2a; border: 1px solid #3a5553; border-radius: .7rem; padding: 1rem; margin: 1rem 0; }
   .toolbar, .fields { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
   label { display: grid; gap: .3rem; flex: 1 1 150px; }
   input, select, textarea, button { font: inherit; color: inherit; background: #101a1a; border: 1px solid #64807d; border-radius: .35rem; padding: .5rem; box-sizing: border-box; }
   input, select, textarea { width: 100%; } input[type=checkbox] { width: auto; } input[type=color] { height: 2.5rem; padding: .15rem; }
   button { cursor: pointer; background: #245c55; } button:hover { background: #32766d; } button.danger { background: #702f32; }
   .check { display: flex; align-items: center; flex: 1 1 220px; }
-  .control h3 { margin: 0 0 .75rem; } .control .fields { margin-bottom: .75rem; }
+  dialog { color: inherit; margin: auto; width: min(600px, calc(100% - 2rem)); max-height: calc(100% - 2rem); box-sizing: border-box; }
+  dialog::backdrop { background: #000a; } dialog h2 { margin-bottom: 1rem; }
+  .control-form { display: grid; gap: .85rem; margin-bottom: 1.25rem; }
+  .control-form label { min-width: 0; }
+  .control-form textarea { min-height: 4.5rem; resize: vertical; }
+  .control-form .check { justify-content: flex-start; }
+  .form-group h3 { margin: 0 0 .5rem; color: #b6c8c6; font-size: .85rem; font-weight: 600; }
+  .compact-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 110px)); gap: .75rem; }
+  .compact-fields input[type=color] { width: 64px; }
+  .dialog-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
+  .choice-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: .5rem; margin-bottom: 1rem; }
+  .choice-list button { text-align: left; }
+  .type-choices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
+  .type-choices button { display: flex; flex-direction: column; align-items: center; gap: .5rem; text-align: center; font-size: .875rem; }
+  .type-preview { width: 100%; height: 76px; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .type-preview .cell-control { max-width: 100%; max-height: 100%; }
+  .layout-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+  .layout-actions h3 { margin-right: auto; }
   #message { min-height: 1.5em; color: #ffdc8c; } .muted { color: #b6c8c6; }
-  .grid { display: grid; gap: 2px; min-height: 280px; aspect-ratio: 8 / 12; max-width: 480px; background: #344747; padding: 2px; }
-  .grid.landscape { aspect-ratio: 12 / 8; }
-  .cell-control { background: #235e57df; border: 1px solid #9edcd2; overflow: hidden; font-size: .75rem; padding: 2px; z-index: 1; cursor: grab; touch-action: none; user-select: none; }
-  .cell-control.shape { background: #606b6a44; z-index: 0; }
+  .grid { display: grid; gap: 0; aspect-ratio: 8 / 12; max-width: 480px; background-color: #182121; background-image: linear-gradient(to right, #ffffff1f 1px, transparent 1px), linear-gradient(to bottom, #ffffff1f 1px, transparent 1px); background-size: calc(100% / var(--cols)) 100%, 100% calc(100% / var(--rows)); box-shadow: inset -1px -1px #ffffff1f; margin-top: .75rem; }
+  .grid.landscape { aspect-ratio: var(--landscape-ratio, 1.5); width: min(100%, calc(720px * var(--landscape-ratio, 1.5))); max-width: none; }
+  .cell-control { min-width: 0; min-height: 0; position: relative; display: flex; flex-direction: column; background: #0004; border: 1px solid color-mix(in srgb, var(--color) 60%, transparent); border-radius: 8px; overflow: hidden; padding: 4px; z-index: 1; cursor: grab; touch-action: none; user-select: none; box-sizing: border-box; color: var(--color); }
+  .cell-control.shape { z-index: 0; border: 2px solid var(--color); border-radius: 10px; padding: 2px 8px; background: var(--fill); }
+  .cell-control.text { background: transparent; border: 0; padding: 0; justify-content: center; }
   .cell-control.selected { z-index: 2; outline: 2px solid #ffdc8c; outline-offset: -2px; }
+  .cell-control:focus-visible { outline: 2px solid #ffdc8c; outline-offset: -2px; }
   .cell-control.dragging { cursor: grabbing; }
+  .resize-handle { position: absolute; right: 0; bottom: 0; width: min(32px, 50%); height: min(32px, 50%); display: grid; place-items: center; border-radius: 4px; background: #80cbc4; color: #000d; font-size: 18px; line-height: 1; cursor: nwse-resize; touch-action: none; }
+  .control-name { flex: 0 0 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 11px; font-weight: 600; }
+  .shape .control-name { text-align: left; }
+  .text .control-name { white-space: pre-wrap; text-align: center; font-size: clamp(10px, 2vw, 24px); }
+  .control-body { flex: 1 1 0; min-height: 0; position: relative; overflow: hidden; border-radius: 4px; }
+  .slider { background: color-mix(in srgb, var(--color) 15%, transparent); }
+  .meter { background: #ffffff1a; }
+  .level { position: absolute; background: var(--color); }
+  .horizontal .level { left: 0; top: 0; bottom: 0; width: var(--level); }
+  .vertical .level { left: 0; right: 0; bottom: 0; height: var(--level); }
+  .meter .level { inset: 0; width: auto; height: auto; background: linear-gradient(to right, #4caf50 0%, #4caf50 60%, #ffeb3b 85%, #f44336 100%); clip-path: inset(0 calc(100% - var(--level)) 0 0); }
+  .meter.vertical .level { background: linear-gradient(to top, #4caf50 0%, #4caf50 60%, #ffeb3b 85%, #f44336 100%); clip-path: inset(calc(100% - var(--level)) 0 0 0); }
+  .button-preview { display: grid; place-items: center; background: color-mix(in srgb, var(--color) 15%, transparent); font-size: 20px; }
+  .button-preview.on { background: var(--color); color: #000d; }
+  .knob-preview { display: block; width: 100%; height: 100%; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -45,16 +79,30 @@
       <h2>Pages</h2>
       <div class="toolbar"><label>Page<select id="page"></select></label><button id="add-page">Add page</button><button id="delete-page" class="danger">Delete page</button></div>
       <div id="page-fields" class="fields"></div>
-      <h3>Layout preview</h3>
-      <p class="muted">Drag controls to move them. Select an overlapping control below to bring it to the front for moving; use the fields to change its size.</p>
-      <label>Bring control to front for moving<select id="move-target"></select></label>
+      <div class="layout-actions"><h3>Layout preview</h3><button id="overlap-controls" hidden>Overlapping controls</button><button id="add-control">+ Add control</button></div>
+      <p class="muted">Drag controls to move them, or drag their bottom-right handles to resize. Click a control to edit it.</p>
+      <p id="layout-warning" class="muted" hidden>Phone canvas dimensions are unavailable. The landscape preview is approximate; open the surface on the phone and reload.</p>
       <div id="grid" class="grid"></div>
-      <h3>Controls</h3>
-      <div class="toolbar"><label>Control type<select id="type"></select></label><button id="add-control">Add control</button></div>
-      <div id="controls"></div>
     </section>
   </div>
 </main>
+<dialog id="control-dialog" aria-labelledby="control-dialog-title">
+  <h2 id="control-dialog-title"></h2>
+  <div id="control-fields" class="control-form"></div>
+  <div class="dialog-actions"><button id="delete-control" class="danger">Delete control</button><button id="close-control">Done</button></div>
+</dialog>
+<dialog id="add-dialog" aria-labelledby="add-dialog-title">
+  <h2 id="add-dialog-title">Add control</h2>
+  <p class="muted">Previews show example values.</p>
+  <div id="control-types" class="choice-list type-choices"></div>
+  <div class="dialog-actions"><button id="cancel-add">Cancel</button></div>
+</dialog>
+<dialog id="overlap-dialog" aria-labelledby="overlap-dialog-title">
+  <h2 id="overlap-dialog-title">Overlapping controls</h2>
+  <p class="muted">Choose a control to bring it to the front and edit it.</p>
+  <div id="overlap-choices" class="choice-list"></div>
+  <div class="dialog-actions"><button id="reset-layering">Default layering</button><button id="close-overlap">Cancel</button></div>
+</dialog>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -65,10 +113,9 @@ const types = {
   hMeter: ['Horizontal meter', 4, 1], vMeter: ['Vertical meter', 1, 4],
   text: ['Label', 3, 1], shape: ['Shape', 4, 4]
 };
-let project, base, currentPage = 0, code = '', moveTarget = '';
+let project, base, currentPage = 0, code = '', moveTarget = '', landscapeAspectRatio = null;
 function message(text) { $('message').textContent = text; }
 function element(tag, text) { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; return el; }
-function button(text, fn, danger = false) { const el = element('button', text); el.type = 'button'; if (danger) el.className = 'danger'; el.onclick = fn; return el; }
 function field(parent, label, value, onChange, options = {}) {
   const wrap = element('label'); wrap.append(element('span', label));
   const input = element(options.multiline ? 'textarea' : 'input');
@@ -98,7 +145,7 @@ async function request(method, body) {
   return result;
 }
 async function load() {
-  const result = await request('GET'); base = result.base; project = result.project;
+  const result = await request('GET'); base = result.base; project = result.project; landscapeAspectRatio = result.landscapeAspectRatio;
   currentPage = Math.min(currentPage, project.pages.length - 1);
   $('login').hidden = true; $('editor').hidden = false; render(); message('Loaded from phone.');
 }
@@ -108,7 +155,7 @@ $('save').onclick = async () => {
   $('editor').inert = true;
   try {
     const result = await request('PUT', {base, project});
-    base = result.base; project = result.project; render(); message('Saved to phone.');
+    base = result.base; project = result.project; landscapeAspectRatio = result.landscapeAspectRatio; render(); message('Saved to phone.');
   } catch (e) { message(e.message); } finally { $('editor').inert = false; }
 };
 $('export').onclick = () => {
@@ -124,17 +171,31 @@ $('import').onchange = async event => {
   } catch (e) { message(`Import failed: ${e.message}`); }
   event.target.value = '';
 };
-for (const [value, info] of Object.entries(types)) { const option = element('option', info[0]); option.value = value; $('type').append(option); }
+for (const [type, info] of Object.entries(types)) {
+  const choice = element('button'); choice.type = 'button';
+  const preview = element('div'); preview.className = 'type-preview'; preview.setAttribute('aria-hidden', 'true');
+  const sample = controlPreview({type, name: type === 'text' ? 'Label' : '', min: 0, max: 1, value: ['pushButton', 'holdButton'].includes(type) ? 0 : 0.65, color: 0xff009688});
+  sample.style.width = `${info[1] * 23}px`; sample.style.height = `${info[2] * 19}px`;
+  preview.append(sample); choice.append(preview, element('span', info[0]));
+  choice.onclick = () => { $('add-dialog').close(); addControl(type); };
+  $('control-types').append(choice);
+}
 $('page').onchange = () => { currentPage = Number($('page').value); moveTarget = ''; render(); };
-$('move-target').onchange = () => { moveTarget = $('move-target').value; render(); };
+$('close-control').onclick = () => $('control-dialog').close();
+$('control-dialog').onclose = () => render();
+$('add-control').onclick = () => $('add-dialog').showModal();
+$('cancel-add').onclick = () => $('add-dialog').close();
+$('overlap-controls').onclick = () => $('overlap-dialog').showModal();
+$('close-overlap').onclick = () => $('overlap-dialog').close();
+$('reset-layering').onclick = () => { moveTarget = ''; $('overlap-dialog').close(); render(); };
 $('add-page').onclick = () => { project.pages.push({name:`Page ${project.pages.length + 1}`, orientation:'portrait', controls:[]}); currentPage = project.pages.length - 1; render(); };
 $('delete-page').onclick = () => {
   if (project.pages.length <= 1) { message('At least one page is required.'); return; }
   if (!confirm('Delete this page and its controls?')) return;
   project.pages.splice(currentPage, 1); currentPage = Math.min(currentPage, project.pages.length - 1); render();
 };
-$('add-control').onclick = () => {
-  const page = project.pages[currentPage], type = $('type').value, info = types[type];
+function addControl(type) {
+  const page = project.pages[currentPage], info = types[type];
   const cols = page.orientation === 'portrait' ? 8 : 12, rows = page.orientation === 'portrait' ? 12 : 8;
   const c = {id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, type, name:info[0], address:`/page${currentPage + 1}/control${page.controls.length + 1}`, receiveOscText:false, min:0, max:1, color:0xff009688, gridX:0, gridY:0, gridW:info[1], gridH:info[2], value:0};
   if (type === 'shape') c.fillOpacity = 0.06;
@@ -142,7 +203,7 @@ $('add-control').onclick = () => {
     if (!page.controls.some(o => (o.type === 'shape') === (type === 'shape') && x < o.gridX + o.gridW && o.gridX < x + c.gridW && y < o.gridY + o.gridH && o.gridY < y + c.gridH)) { c.gridX = x; c.gridY = y; break outer; }
   }
   page.controls.push(c); render();
-};
+}
 function render() {
   const settings = $('settings'); settings.replaceChildren();
   field(settings, 'Server IP address', project.settings.targetIp, v => project.settings.targetIp = v);
@@ -160,43 +221,130 @@ function render() {
     render();
   });
   const grid = $('grid'), cols = page.orientation === 'portrait' ? 8 : 12, rows = page.orientation === 'portrait' ? 12 : 8;
-  const movePicker = $('move-target'); movePicker.replaceChildren();
-  const automatic = element('option', 'Default layering'); automatic.value = ''; movePicker.append(automatic);
-  page.controls.forEach((c, i) => { const option = element('option', `${i + 1}. ${c.name || types[c.type]?.[0] || c.type}`); option.value = c.id; movePicker.append(option); });
-  if (!page.controls.some(c => c.id === moveTarget)) moveTarget = '';
-  movePicker.value = moveTarget;
-  grid.replaceChildren(); grid.className = `grid ${page.orientation}`; grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+  const hasLandscapeRatio = Number.isFinite(landscapeAspectRatio) && landscapeAspectRatio > 0;
+  $('layout-warning').hidden = page.orientation !== 'landscape' || hasLandscapeRatio;
+  if (hasLandscapeRatio) grid.style.setProperty('--landscape-ratio', landscapeAspectRatio);
+  else grid.style.removeProperty('--landscape-ratio');
+  const overlapping = page.controls.filter(c => page.controls.some(o =>
+    c !== o && c.gridX < o.gridX + o.gridW && o.gridX < c.gridX + c.gridW &&
+    c.gridY < o.gridY + o.gridH && o.gridY < c.gridY + c.gridH));
+  if (!overlapping.some(c => c.id === moveTarget)) moveTarget = '';
+  $('overlap-controls').hidden = overlapping.length === 0;
+  const overlapChoices = $('overlap-choices'); overlapChoices.replaceChildren();
+  for (const c of overlapping) {
+    const choice = element('button', `${page.controls.indexOf(c) + 1}. ${c.name || types[c.type]?.[0] || c.type} (${types[c.type]?.[0] || c.type})`);
+    choice.type = 'button';
+    choice.onclick = () => { moveTarget = c.id; $('overlap-dialog').close(); render(); editControl(c); };
+    overlapChoices.append(choice);
+  }
+  grid.replaceChildren(); grid.className = `grid ${page.orientation}`; grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`; grid.style.setProperty('--cols', cols); grid.style.setProperty('--rows', rows);
   page.controls.forEach(c => {
-    const tile = element('div', c.name || types[c.type]?.[0] || c.type); tile.className = `cell-control ${c.type === 'shape' ? 'shape' : ''} ${c.id === moveTarget ? 'selected' : ''}`;
+    const tile = controlPreview(c);
+    if (c.id === moveTarget) tile.classList.add('selected');
+    tile.tabIndex = 0; tile.setAttribute('role', 'button'); tile.setAttribute('aria-label', `Edit ${c.name || types[c.type]?.[0] || c.type}`);
     tile.style.gridColumn = `${c.gridX + 1} / span ${c.gridW}`; tile.style.gridRow = `${c.gridY + 1} / span ${c.gridH}`; grid.append(tile);
+    const handle = element('span', '⤢'); handle.className = 'resize-handle'; handle.title = 'Resize control'; handle.setAttribute('aria-hidden', 'true'); tile.append(handle);
+    handle.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      event.preventDefault(); event.stopPropagation();
+      const startX = event.clientX, startY = event.clientY, originalW = c.gridW, originalH = c.gridH;
+      const rect = grid.getBoundingClientRect(), pitchX = rect.width / cols, pitchY = rect.height / rows;
+      handle.setPointerCapture(event.pointerId);
+      handle.onpointermove = move => {
+        if (move.pointerId !== event.pointerId) return;
+        c.gridW = Math.max(1, Math.min(cols - c.gridX, originalW + Math.round((move.clientX - startX) / pitchX)));
+        c.gridH = Math.max(1, Math.min(rows - c.gridY, originalH + Math.round((move.clientY - startY) / pitchY)));
+        tile.style.gridColumn = `${c.gridX + 1} / span ${c.gridW}`; tile.style.gridRow = `${c.gridY + 1} / span ${c.gridH}`;
+      };
+      handle.onpointerup = up => { if (up.pointerId === event.pointerId) render(); };
+      handle.onpointercancel = cancel => {
+        if (cancel.pointerId !== event.pointerId) return;
+        c.gridW = originalW; c.gridH = originalH; render();
+      };
+    };
+    tile.onkeydown = event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); editControl(c); }
+    };
     tile.onpointerdown = event => {
       if (!event.isPrimary || event.button !== 0) return;
       event.preventDefault();
       const startX = event.clientX, startY = event.clientY, originalX = c.gridX, originalY = c.gridY;
+      let dragged = false;
       const style = getComputedStyle(grid), rect = grid.getBoundingClientRect();
       const pitchX = (rect.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + parseFloat(style.columnGap)) / cols;
       const pitchY = (rect.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) + parseFloat(style.rowGap)) / rows;
       tile.setPointerCapture(event.pointerId); tile.classList.add('dragging');
       tile.onpointermove = move => {
         if (move.pointerId !== event.pointerId) return;
+        if (Math.hypot(move.clientX - startX, move.clientY - startY) > 5) dragged = true;
+        if (!dragged) return;
         c.gridX = Math.max(0, Math.min(cols - c.gridW, originalX + Math.round((move.clientX - startX) / pitchX)));
         c.gridY = Math.max(0, Math.min(rows - c.gridH, originalY + Math.round((move.clientY - startY) / pitchY)));
         tile.style.gridColumn = `${c.gridX + 1} / span ${c.gridW}`; tile.style.gridRow = `${c.gridY + 1} / span ${c.gridH}`;
       };
-      tile.onpointerup = up => { if (up.pointerId === event.pointerId) render(); };
+      tile.onpointerup = up => {
+        if (up.pointerId !== event.pointerId) return;
+        tile.classList.remove('dragging');
+        if (dragged) render(); else editControl(c);
+      };
       tile.onpointercancel = cancel => {
         if (cancel.pointerId !== event.pointerId) return;
         c.gridX = originalX; c.gridY = originalY; render();
       };
     };
   });
-  const controls = $('controls'); controls.replaceChildren();
-  page.controls.forEach((c, i) => {
-    const card = element('div'); card.className = 'control'; card.append(element('h3', `${i + 1}. ${types[c.type]?.[0] || c.type}`));
-    const basic = element('div'); basic.className = 'fields'; card.append(basic);
-    field(basic, c.type === 'text' ? 'Text' : 'Name', c.name, v => c.name = v, {multiline:c.type === 'text'});
-    if (c.type === 'text') field(basic, 'Update text from OSC', c.receiveOscText, v => c.receiveOscText = v, {type:'checkbox'});
-    if (c.type !== 'shape') field(basic, 'OSC address', c.address, v => c.address = v);
+}
+function controlPreview(c) {
+  const tile = element('div'); tile.className = `cell-control ${c.type}`;
+  tile.style.setProperty('--color', colorHex(c.color));
+  const value = c.max === c.min ? 0 : Math.max(0, Math.min(1, (c.value - c.min) / (c.max - c.min)));
+  if (c.type === 'shape') {
+    const fill = c.fillColor ?? c.color;
+    tile.style.setProperty('--fill', `rgba(${(fill >>> 16) & 255}, ${(fill >>> 8) & 255}, ${fill & 255}, ${c.fillOpacity ?? 0.06})`);
+  }
+  if (c.name || c.type === 'text') {
+    const name = element('div', c.name || 'Label'); name.className = 'control-name'; tile.append(name);
+  }
+  if (c.type === 'shape' || c.type === 'text') return tile;
+  const body = element('div'); body.className = 'control-body'; tile.append(body);
+  if (['hSlider', 'vSlider', 'hMeter', 'vMeter'].includes(c.type)) {
+    body.classList.add(c.type.endsWith('Meter') ? 'meter' : 'slider', c.type.startsWith('h') ? 'horizontal' : 'vertical');
+    body.style.setProperty('--level', `${value * 100}%`);
+    const level = element('div'); level.className = 'level'; body.append(level);
+  } else if (c.type === 'knob') {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100'); svg.classList.add('knob-preview');
+    const path = 'M 18 82 A 45 45 0 1 1 82 82';
+    for (const [opacity, dash] of [[0.2, 1], [1, value]]) {
+      const arc = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      arc.setAttribute('d', path); arc.setAttribute('fill', 'none'); arc.setAttribute('stroke', 'currentColor'); arc.setAttribute('stroke-width', '5'); arc.setAttribute('stroke-linecap', 'round'); arc.setAttribute('opacity', opacity);
+      arc.setAttribute('pathLength', '1'); arc.setAttribute('stroke-dasharray', `${dash} 1`); svg.append(arc);
+    }
+    const angle = (135 + 270 * value) * Math.PI / 180;
+    const pointer = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    pointer.setAttribute('x1', '50'); pointer.setAttribute('y1', '50'); pointer.setAttribute('x2', 50 + 30 * Math.cos(angle)); pointer.setAttribute('y2', 50 + 30 * Math.sin(angle)); pointer.setAttribute('stroke', 'currentColor'); pointer.setAttribute('stroke-width', '3'); svg.append(pointer);
+    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    label.setAttribute('x', '50'); label.setAttribute('y', '85'); label.setAttribute('text-anchor', 'middle'); label.setAttribute('font-size', '10'); label.setAttribute('fill', 'currentColor'); label.textContent = Number(c.value).toFixed(2); svg.append(label);
+    body.append(svg);
+  } else {
+    body.classList.add('button-preview'); if (value >= 0.5) body.classList.add('on');
+    body.textContent = {pushButton:'◉', holdButton:'☛', toggleButton:'⏻'}[c.type] || '';
+  }
+  return tile;
+}
+function formGroup(parent, title) {
+  const group = element('div'); group.className = 'form-group'; group.append(element('h3', title));
+  const fields = element('div'); fields.className = 'compact-fields'; group.append(fields); parent.append(group);
+  return fields;
+}
+function editControl(c) {
+    const page = project.pages[currentPage], cols = page.orientation === 'portrait' ? 8 : 12, rows = page.orientation === 'portrait' ? 12 : 8;
+    $('control-dialog-title').textContent = types[c.type]?.[0] || c.type;
+    const fields = $('control-fields'); fields.replaceChildren();
+    field(fields, c.type === 'text' ? 'Text' : 'Name', c.name, v => c.name = v, {multiline:c.type === 'text'});
+    if (c.type !== 'shape') field(fields, 'OSC address', c.address, v => c.address = v);
+    if (c.type === 'text') field(fields, 'Update text from OSC', c.receiveOscText, v => c.receiveOscText = v, {type:'checkbox'});
+    const basic = formGroup(fields, c.type === 'text' || c.type === 'shape' ? 'Appearance' : 'Values & color');
     if (c.type !== 'shape' && c.type !== 'text') {
       const clampValue = () => { if (c.min !== null && c.max !== null) c.value = Math.max(Math.min(c.min, c.max), Math.min(Math.max(c.min, c.max), c.value)); };
       field(basic, 'Min value', c.min, v => { c.min = v; clampValue(); }, {type:'number', step:'any'});
@@ -207,14 +355,16 @@ function render() {
       field(basic, 'Fill color', colorHex(c.fillColor ?? c.color), v => c.fillColor = colorInt(v), {type:'color'});
       field(basic, 'Fill opacity (0-1)', c.fillOpacity, v => c.fillOpacity = v, {type:'number', min:0, max:1, step:0.01});
     }
-    const position = element('div'); position.className = 'fields'; card.append(position);
+    const position = formGroup(fields, 'Position & size');
     for (const [key, label, min, max] of [['gridX','Column',0,cols-1],['gridY','Row',0,rows-1],['gridW','Width',1,cols],['gridH','Height',1,rows]]) {
-      const input = field(position, label, c[key], v => c[key] = v, {type:'number', min, max, step:1});
-      input.onchange = () => { if (Number.isInteger(c[key]) && c[key] >= min && c[key] <= max) render(); };
+      field(position, label, c[key], v => c[key] = v, {type:'number', min, max, step:1});
     }
-    card.append(button('Delete control', () => { if (confirm('Delete this control?')) { page.controls.splice(i, 1); render(); } }, true));
-    controls.append(card);
-  });
+    $('delete-control').onclick = () => {
+      if (confirm('Delete this control?')) {
+        page.controls.splice(page.controls.indexOf(c), 1); $('control-dialog').close();
+      }
+    };
+    $('control-dialog').showModal();
 }
 </script>
 </body>

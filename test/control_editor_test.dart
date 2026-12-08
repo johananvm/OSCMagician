@@ -379,6 +379,79 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
   });
 
+  for (final screenSize in [const Size(400, 800), const Size(800, 400)]) {
+    testWidgets('web editor dialog blocks phone editing on $screenSize', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = screenSize;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final state = AppState(OscService());
+      addTearDown(state.dispose);
+      await tester.pumpWidget(OscMagicianApp(state: state));
+      final editButton = tester.getCenter(find.byTooltip('Edit'));
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('Web editor'));
+        await tester.pump();
+        for (var i = 0; i < 100 && state.webEditor == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(
+        state.webEditor,
+        isNotNull,
+        reason: tester
+            .widgetList<Text>(find.byType(Text))
+            .map((w) => w.data)
+            .join(' | '),
+      );
+      expect(find.textContaining('Access code:'), findsOneWidget);
+      expect(
+        tester.getCenter(find.byType(AlertDialog)).dx,
+        screenSize.width / 2,
+      );
+      expect(
+        tester.getCenter(find.byType(AlertDialog)).dy,
+        screenSize.height / 2,
+      );
+      await tester.tapAt(editButton);
+      await tester.pumpAndSettle();
+      expect(state.editMode, isFalse);
+      expect(find.textContaining('Access code:'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Access code:'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Stop web editor?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(state.webEditor, isNotNull);
+      await tester.tap(find.byTooltip('Close web editor'));
+      await tester.pumpAndSettle();
+      expect(find.text('Stop web editor?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(state.webEditor, isNotNull);
+      await tester.tap(find.byTooltip('Close web editor'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Stop'));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(state.webEditor, isNull);
+      expect(find.byTooltip('Close web editor'), findsNothing);
+      await tester.tap(find.byTooltip('Edit'));
+      await tester.pumpAndSettle();
+      expect(state.editMode, isTrue);
+    });
+  }
+
   testWidgets('portrait edit preview matches landscape play with bars', (
     tester,
   ) async {
@@ -403,6 +476,10 @@ void main() {
     await tester.pumpWidget(OscMagicianApp(state: state));
     await tester.pumpAndSettle();
     final play = tester.getSize(find.byType(ControlWidget));
+    expect(
+      state.webEditorLandscapeAspectRatio,
+      closeTo(play.width / play.height, 0.01),
+    );
 
     state.toggleEditMode();
     tester.view.physicalSize = const Size(400, 800);
@@ -411,6 +488,10 @@ void main() {
 
     expect(edit.width, 400);
     expect(edit.width / edit.height, closeTo(play.width / play.height, 0.01));
+    expect(
+      state.webEditorLandscapeAspectRatio,
+      closeTo(edit.width / edit.height, 0.01),
+    );
   });
 
   testWidgets('a shape stays behind the controls it groups', (tester) async {

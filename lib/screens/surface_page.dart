@@ -23,6 +23,21 @@ class SurfacePage extends StatefulWidget {
 class _SurfacePageState extends State<SurfacePage> {
   bool _exitDialogOpen = false;
   bool _tutorialOpen = false;
+  bool _webEditorBusy = false;
+
+  Future<void> _openWebEditor(AppState state) async {
+    if (_webEditorBusy) return;
+    setState(() => _webEditorBusy = true);
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _WebEditorDialog(state: state),
+      );
+    } finally {
+      if (mounted) setState(() => _webEditorBusy = false);
+    }
+  }
 
   @override
   void initState() {
@@ -461,6 +476,13 @@ class _SurfacePageState extends State<SurfacePage> {
                     onPressed: state.toggleHideBars,
                   ),
                 IconButton(
+                  icon: const Icon(Icons.language),
+                  tooltip: 'Web editor',
+                  onPressed: _webEditorBusy
+                      ? null
+                      : () => _openWebEditor(state),
+                ),
+                IconButton(
                   icon: Icon(state.editMode ? Icons.play_arrow : Icons.edit),
                   tooltip: state.editMode ? 'Play' : 'Edit',
                   onPressed: state.toggleEditMode,
@@ -515,6 +537,20 @@ class _SurfacePageState extends State<SurfacePage> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, outer) {
+            final screen = MediaQuery.sizeOf(context);
+            final landscapeWidth = outer.maxWidth < outer.maxHeight
+                ? screen.height - (screen.width - outer.maxWidth)
+                : outer.maxWidth;
+            final landscapeHeight = outer.maxWidth < outer.maxHeight
+                ? screen.width - (screen.height - outer.maxHeight)
+                : outer.maxHeight;
+            if (landscapeWidth.isFinite &&
+                landscapeHeight.isFinite &&
+                landscapeWidth > 0 &&
+                landscapeHeight > 0) {
+              state.webEditorLandscapeAspectRatio =
+                  landscapeWidth / landscapeHeight;
+            }
             final grid = LayoutBuilder(
               builder: (context, constraints) {
                 final cellW = constraints.maxWidth / page.gridCols;
@@ -598,9 +634,9 @@ class _SurfacePageState extends State<SurfacePage> {
                                         radius: 10,
                                         backgroundColor:
                                             i == state.currentPageIndex
-                                            ? Theme.of(
-                                                context,
-                                              ).colorScheme.primary
+                                            ? Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
                                             : Colors.white24,
                                         child: Text(
                                           '${i + 1}',
@@ -639,7 +675,6 @@ class _SurfacePageState extends State<SurfacePage> {
                 page.orientation == PageOrientation.landscape &&
                 outer.maxWidth < outer.maxHeight;
             if (!landscapeInPortrait) return grid;
-            final screen = MediaQuery.sizeOf(context);
             final playW = screen.height - (screen.width - outer.maxWidth);
             final playH = screen.width - (screen.height - outer.maxHeight);
             if (playH <= 0) return grid;
@@ -702,6 +737,168 @@ class _SurfacePageState extends State<SurfacePage> {
                 ),
               ),
             ),
+    );
+  }
+}
+
+class _WebEditorDialog extends StatefulWidget {
+  const _WebEditorDialog({required this.state});
+
+  final AppState state;
+
+  @override
+  State<_WebEditorDialog> createState() => _WebEditorDialogState();
+}
+
+class _WebEditorDialogState extends State<_WebEditorDialog> {
+  bool _starting = true;
+  bool _stopping = false;
+  bool _confirming = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    setState(() {
+      _starting = true;
+      _error = null;
+    });
+    try {
+      await widget.state.startWebEditor();
+      if (!mounted) await widget.state.stopWebEditor();
+    } catch (error, stack) {
+      if (mounted) {
+        setState(() => _error = 'Web editor failed: $error');
+      } else {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            context: ErrorDescription('while starting the web editor'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _starting = false);
+    }
+  }
+
+  Future<void> _close() async {
+    if (_starting || _stopping || _confirming) return;
+    if (widget.state.webEditor == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    _confirming = true;
+    final close = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Stop web editor?'),
+        content: const Text(
+          'The browser will be disconnected. Save any browser changes before stopping.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Stop'),
+          ),
+        ],
+      ),
+    );
+    _confirming = false;
+    if (close != true || !mounted) return;
+    setState(() {
+      _stopping = true;
+      _error = null;
+    });
+    try {
+      await widget.state.stopWebEditor();
+      if (mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) setState(() => _error = 'Could not stop web editor: $error');
+    } finally {
+      if (mounted) setState(() => _stopping = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (!_starting && widget.state.webEditor != null) {
+      widget.state.stopWebEditor().catchError((Object error, StackTrace stack) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            context: ErrorDescription('while stopping the web editor'),
+          ),
+        );
+      });
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final editor = widget.state.webEditor;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: AlertDialog(
+        title: const Text('Web editor'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_starting)
+                const Text('Starting web editor...')
+              else if (_stopping)
+                const Text('Stopping web editor...')
+              else if (editor != null) ...[
+                if (widget.state.localIps.isEmpty)
+                  const Text('No local IP address found. Check your network.')
+                else
+                  for (final ip in widget.state.localIps)
+                    SelectableText('http://$ip:${editor.port}'),
+                const SizedBox(height: 8),
+                SelectableText('Access code: ${editor.accessCode}'),
+                const SizedBox(height: 12),
+                const Text(
+                  'Phone controls are unavailable while the web editor is open. '
+                  'Save browser changes before closing.',
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'HTTP is not encrypted. Use a trusted network and keep the code private.',
+                ),
+              ],
+              if (_error case final error?) ...[
+                const SizedBox(height: 8),
+                Text(error),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          if (!_starting && editor == null)
+            TextButton(onPressed: _start, child: const Text('Retry')),
+          IconButton(
+            tooltip: 'Close web editor',
+            onPressed: _starting || _stopping ? null : _close,
+            icon: const Icon(Icons.close),
+          ),
+        ],
+      ),
     );
   }
 }

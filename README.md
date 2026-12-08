@@ -76,22 +76,26 @@ Press Back on the main surface to confirm before exiting the app.
 
 ### Web editor
 
-Open **Settings → Start web editor** on the phone. On a device on the same
+Tap **Web editor** in the surface toolbar on the phone. On a device on the same
 network, open one of the displayed HTTP addresses and enter the access code.
+The centered dialog blocks phone editing while the web editor is running.
+Closing it stops the web editor after confirmation.
 Edit OSC settings, pages and controls, then choose **Save to phone**. Position
 and size are expressed in grid cells. Drag controls in the layout preview to
-move them; select an overlapping control to bring it to the front for moving.
+move them, drag the bottom-right handle to resize, or click a control to edit
+its settings. Use **Add control** to choose a control type. If controls
+overlap, use **Overlapping controls** to choose one and bring it to the front.
 You can also import or export a project in the browser. Imported projects are
 not applied until saved.
 
-The port is chosen automatically and the access code changes each time the
-editor is started. Keep the app open and stop the editor when finished. HTTP
-and the access code are not encrypted: use only a trusted network, and do not
-share the code. A firewall or Wi-Fi client isolation may prevent connections.
-If the phone or another browser changes the project while you are editing,
+The port is chosen automatically and reused when available; the access code
+changes each time the editor is started. The landscape preview follows the
+phone's canvas proportions. Keep the app open and stop the editor when
+finished. HTTP and the access code are not encrypted: use only a trusted
+network, and do not share the code. A firewall or Wi-Fi client isolation may prevent connections.
+If another browser changes the project while you are editing,
 reload before saving; unsaved browser changes will be discarded. OSC value
-updates are retained while saving. The phone's control editor must be closed
-before saving from the browser.
+updates are retained while saving.
 
 The proposed Google Play listing and keyword research are in
 [play-store-optimization.md](play-store-optimization.md).
