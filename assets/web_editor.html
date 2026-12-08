@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSC Magician - web editor</title>
+<style>
+  :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #10191a; color: #e2eeee; }
+  body { margin: 0; } main { max-width: 1100px; margin: auto; padding: 1rem; }
+  h1 { margin-bottom: .25rem; } h2 { margin-top: 0; } p { line-height: 1.45; }
+  section, .control { background: #1c2a2a; border: 1px solid #3a5553; border-radius: .7rem; padding: 1rem; margin: 1rem 0; }
+  .toolbar, .fields { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+  label { display: grid; gap: .3rem; flex: 1 1 150px; }
+  input, select, textarea, button { font: inherit; color: inherit; background: #101a1a; border: 1px solid #64807d; border-radius: .35rem; padding: .5rem; box-sizing: border-box; }
+  input, select, textarea { width: 100%; } input[type=checkbox] { width: auto; } input[type=color] { height: 2.5rem; padding: .15rem; }
+  button { cursor: pointer; background: #245c55; } button:hover { background: #32766d; } button.danger { background: #702f32; }
+  .check { display: flex; align-items: center; flex: 1 1 220px; }
+  .control h3 { margin: 0 0 .75rem; } .control .fields { margin-bottom: .75rem; }
+  #message { min-height: 1.5em; color: #ffdc8c; } .muted { color: #b6c8c6; }
+  .grid { display: grid; gap: 2px; min-height: 280px; aspect-ratio: 8 / 12; max-width: 480px; background: #344747; padding: 2px; }
+  .grid.landscape { aspect-ratio: 12 / 8; }
+  .cell-control { background: #235e57df; border: 1px solid #9edcd2; overflow: hidden; font-size: .75rem; padding: 2px; z-index: 1; cursor: grab; touch-action: none; user-select: none; }
+  .cell-control.shape { background: #606b6a44; z-index: 0; }
+  .cell-control.selected { z-index: 2; outline: 2px solid #ffdc8c; outline-offset: -2px; }
+  .cell-control.dragging { cursor: grabbing; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>OSC Magician web editor</h1>
+  <p class="muted">Changes are saved to the phone. This connection is not encrypted; use a trusted network.</p>
+  <section id="login">
+    <h2>Connect</h2>
+    <div class="toolbar"><label>Access code shown on the phone<input id="code" autocomplete="off" spellcheck="false"></label><button id="connect">Connect</button></div>
+  </section>
+  <p id="message" role="status"></p>
+  <div id="editor" hidden>
+    <div class="toolbar">
+      <button id="save">Save to phone</button><button id="reload">Reload from phone</button>
+      <button id="export">Export JSON</button><label>Import JSON<input id="import" type="file" accept=".json,application/json"></label>
+    </div>
+    <section><h2>OSC settings</h2><div id="settings" class="fields"></div></section>
+    <section>
+      <h2>Pages</h2>
+      <div class="toolbar"><label>Page<select id="page"></select></label><button id="add-page">Add page</button><button id="delete-page" class="danger">Delete page</button></div>
+      <div id="page-fields" class="fields"></div>
+      <h3>Layout preview</h3>
+      <p class="muted">Drag controls to move them. Select an overlapping control below to bring it to the front for moving; use the fields to change its size.</p>
+      <label>Bring control to front for moving<select id="move-target"></select></label>
+      <div id="grid" class="grid"></div>
+      <h3>Controls</h3>
+      <div class="toolbar"><label>Control type<select id="type"></select></label><button id="add-control">Add control</button></div>
+      <div id="controls"></div>
+    </section>
+  </div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const types = {
+  hSlider: ['Horizontal slider', 4, 2], vSlider: ['Vertical slider', 2, 4],
+  pushButton: ['Push button (on/off)', 2, 2], holdButton: ['Hold button', 2, 2],
+  toggleButton: ['Toggle button', 2, 2], knob: ['Turnable knob', 2, 3],
+  hMeter: ['Horizontal meter', 4, 1], vMeter: ['Vertical meter', 1, 4],
+  text: ['Label', 3, 1], shape: ['Shape', 4, 4]
+};
+let project, base, currentPage = 0, code = '', moveTarget = '';
+function message(text) { $('message').textContent = text; }
+function element(tag, text) { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; return el; }
+function button(text, fn, danger = false) { const el = element('button', text); el.type = 'button'; if (danger) el.className = 'danger'; el.onclick = fn; return el; }
+function field(parent, label, value, onChange, options = {}) {
+  const wrap = element('label'); wrap.append(element('span', label));
+  const input = element(options.multiline ? 'textarea' : 'input');
+  if (!options.multiline) input.type = options.type || 'text';
+  if (options.type === 'checkbox') { wrap.className = 'check'; input.checked = value; }
+  else input.value = value;
+  for (const key of ['min', 'max', 'step']) if (options[key] !== undefined) input[key] = options[key];
+  input.oninput = () => {
+    let v = options.type === 'checkbox' ? input.checked : input.value;
+    if (options.type === 'number') v = input.value === '' ? null : Number(input.value);
+    onChange(v);
+  };
+  wrap.append(input); parent.append(wrap); return input;
+}
+function colorHex(value) { return '#' + (value & 0xffffff).toString(16).padStart(6, '0'); }
+function colorInt(value) { return 0xff000000 + parseInt(value.slice(1), 16); }
+function select(parent, label, value, choices, onChange) {
+  const wrap = element('label'); wrap.append(element('span', label));
+  const input = element('select');
+  for (const [v, text] of choices) { const option = element('option', text); option.value = v; input.append(option); }
+  input.value = value; input.onchange = () => onChange(input.value); wrap.append(input); parent.append(wrap);
+}
+async function request(method, body) {
+  const response = await fetch('/api/project', {method, headers: {'X-Access-Code': code, ...(body ? {'Content-Type': 'application/json'} : {})}, body: body && JSON.stringify(body)});
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+  return result;
+}
+async function load() {
+  const result = await request('GET'); base = result.base; project = result.project;
+  currentPage = Math.min(currentPage, project.pages.length - 1);
+  $('login').hidden = true; $('editor').hidden = false; render(); message('Loaded from phone.');
+}
+$('connect').onclick = async () => { code = $('code').value.trim(); try { await load(); } catch (e) { message(e.message); } };
+$('reload').onclick = async () => { if (!confirm('Discard unsaved browser changes and reload?')) return; try { await load(); } catch (e) { message(e.message); } };
+$('save').onclick = async () => {
+  $('editor').inert = true;
+  try {
+    const result = await request('PUT', {base, project});
+    base = result.base; project = result.project; render(); message('Saved to phone.');
+  } catch (e) { message(e.message); } finally { $('editor').inert = false; }
+};
+$('export').onclick = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(project, null, 2)], {type:'application/json'}));
+  const link = element('a'); link.href = url; link.download = 'osc-magician-screens.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$('import').onchange = async event => {
+  const file = event.target.files[0]; if (!file) return;
+  try {
+    const candidate = JSON.parse(await file.text());
+    if (!candidate.settings || !Array.isArray(candidate.pages) || !candidate.pages.length) throw new Error('Invalid project file');
+    project = candidate; currentPage = 0; render(); message('Imported into browser. Save to apply to the phone.');
+  } catch (e) { message(`Import failed: ${e.message}`); }
+  event.target.value = '';
+};
+for (const [value, info] of Object.entries(types)) { const option = element('option', info[0]); option.value = value; $('type').append(option); }
+$('page').onchange = () => { currentPage = Number($('page').value); moveTarget = ''; render(); };
+$('move-target').onchange = () => { moveTarget = $('move-target').value; render(); };
+$('add-page').onclick = () => { project.pages.push({name:`Page ${project.pages.length + 1}`, orientation:'portrait', controls:[]}); currentPage = project.pages.length - 1; render(); };
+$('delete-page').onclick = () => {
+  if (project.pages.length <= 1) { message('At least one page is required.'); return; }
+  if (!confirm('Delete this page and its controls?')) return;
+  project.pages.splice(currentPage, 1); currentPage = Math.min(currentPage, project.pages.length - 1); render();
+};
+$('add-control').onclick = () => {
+  const page = project.pages[currentPage], type = $('type').value, info = types[type];
+  const cols = page.orientation === 'portrait' ? 8 : 12, rows = page.orientation === 'portrait' ? 12 : 8;
+  const c = {id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, type, name:info[0], address:`/page${currentPage + 1}/control${page.controls.length + 1}`, receiveOscText:false, min:0, max:1, color:0xff009688, gridX:0, gridY:0, gridW:info[1], gridH:info[2], value:0};
+  if (type === 'shape') c.fillOpacity = 0.06;
+  outer: for (let y = 0; y <= rows - c.gridH; y++) for (let x = 0; x <= cols - c.gridW; x++) {
+    if (!page.controls.some(o => (o.type === 'shape') === (type === 'shape') && x < o.gridX + o.gridW && o.gridX < x + c.gridW && y < o.gridY + o.gridH && o.gridY < y + c.gridH)) { c.gridX = x; c.gridY = y; break outer; }
+  }
+  page.controls.push(c); render();
+};
+function render() {
+  const settings = $('settings'); settings.replaceChildren();
+  field(settings, 'Server IP address', project.settings.targetIp, v => project.settings.targetIp = v);
+  field(settings, 'Server port', project.settings.targetPort, v => project.settings.targetPort = v, {type:'number', min:1, max:65535, step:1});
+  field(settings, 'Listen port', project.settings.listenPort, v => project.settings.listenPort = v, {type:'number', min:1, max:65535, step:1});
+  field(settings, 'Edit landscape pages in portrait', project.settings.editInPortrait, v => project.settings.editInPortrait = v, {type:'checkbox'});
+  const page = project.pages[currentPage], picker = $('page'); picker.replaceChildren();
+  project.pages.forEach((p, i) => { const option = element('option', p.name); option.value = i; picker.append(option); }); picker.value = currentPage;
+  const fields = $('page-fields'); fields.replaceChildren();
+  field(fields, 'Page name', page.name, v => { page.name = v; picker.options[currentPage].textContent = v; });
+  select(fields, 'Orientation', page.orientation, [['portrait','Portrait'],['landscape','Landscape']], v => {
+    page.orientation = v;
+    const cols = v === 'portrait' ? 8 : 12, rows = v === 'portrait' ? 12 : 8;
+    for (const c of page.controls) { c.gridW = Math.min(c.gridW, cols); c.gridH = Math.min(c.gridH, rows); c.gridX = Math.min(c.gridX, cols - c.gridW); c.gridY = Math.min(c.gridY, rows - c.gridH); }
+    render();
+  });
+  const grid = $('grid'), cols = page.orientation === 'portrait' ? 8 : 12, rows = page.orientation === 'portrait' ? 12 : 8;
+  const movePicker = $('move-target'); movePicker.replaceChildren();
+  const automatic = element('option', 'Default layering'); automatic.value = ''; movePicker.append(automatic);
+  page.controls.forEach((c, i) => { const option = element('option', `${i + 1}. ${c.name || types[c.type]?.[0] || c.type}`); option.value = c.id; movePicker.append(option); });
+  if (!page.controls.some(c => c.id === moveTarget)) moveTarget = '';
+  movePicker.value = moveTarget;
+  grid.replaceChildren(); grid.className = `grid ${page.orientation}`; grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+  page.controls.forEach(c => {
+    const tile = element('div', c.name || types[c.type]?.[0] || c.type); tile.className = `cell-control ${c.type === 'shape' ? 'shape' : ''} ${c.id === moveTarget ? 'selected' : ''}`;
+    tile.style.gridColumn = `${c.gridX + 1} / span ${c.gridW}`; tile.style.gridRow = `${c.gridY + 1} / span ${c.gridH}`; grid.append(tile);
+    tile.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      event.preventDefault();
+      const startX = event.clientX, startY = event.clientY, originalX = c.gridX, originalY = c.gridY;
+      const style = getComputedStyle(grid), rect = grid.getBoundingClientRect();
+      const pitchX = (rect.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + parseFloat(style.columnGap)) / cols;
+      const pitchY = (rect.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) + parseFloat(style.rowGap)) / rows;
+      tile.setPointerCapture(event.pointerId); tile.classList.add('dragging');
+      tile.onpointermove = move => {
+        if (move.pointerId !== event.pointerId) return;
+        c.gridX = Math.max(0, Math.min(cols - c.gridW, originalX + Math.round((move.clientX - startX) / pitchX)));
+        c.gridY = Math.max(0, Math.min(rows - c.gridH, originalY + Math.round((move.clientY - startY) / pitchY)));
+        tile.style.gridColumn = `${c.gridX + 1} / span ${c.gridW}`; tile.style.gridRow = `${c.gridY + 1} / span ${c.gridH}`;
+      };
+      tile.onpointerup = up => { if (up.pointerId === event.pointerId) render(); };
+      tile.onpointercancel = cancel => {
+        if (cancel.pointerId !== event.pointerId) return;
+        c.gridX = originalX; c.gridY = originalY; render();
+      };
+    };
+  });
+  const controls = $('controls'); controls.replaceChildren();
+  page.controls.forEach((c, i) => {
+    const card = element('div'); card.className = 'control'; card.append(element('h3', `${i + 1}. ${types[c.type]?.[0] || c.type}`));
+    const basic = element('div'); basic.className = 'fields'; card.append(basic);
+    field(basic, c.type === 'text' ? 'Text' : 'Name', c.name, v => c.name = v, {multiline:c.type === 'text'});
+    if (c.type === 'text') field(basic, 'Update text from OSC', c.receiveOscText, v => c.receiveOscText = v, {type:'checkbox'});
+    if (c.type !== 'shape') field(basic, 'OSC address', c.address, v => c.address = v);
+    if (c.type !== 'shape' && c.type !== 'text') {
+      const clampValue = () => { if (c.min !== null && c.max !== null) c.value = Math.max(Math.min(c.min, c.max), Math.min(Math.max(c.min, c.max), c.value)); };
+      field(basic, 'Min value', c.min, v => { c.min = v; clampValue(); }, {type:'number', step:'any'});
+      field(basic, 'Max value', c.max, v => { c.max = v; clampValue(); }, {type:'number', step:'any'});
+    }
+    field(basic, c.type === 'shape' ? 'Border color' : 'Color', colorHex(c.color), v => c.color = colorInt(v), {type:'color'});
+    if (c.type === 'shape') {
+      field(basic, 'Fill color', colorHex(c.fillColor ?? c.color), v => c.fillColor = colorInt(v), {type:'color'});
+      field(basic, 'Fill opacity (0-1)', c.fillOpacity, v => c.fillOpacity = v, {type:'number', min:0, max:1, step:0.01});
+    }
+    const position = element('div'); position.className = 'fields'; card.append(position);
+    for (const [key, label, min, max] of [['gridX','Column',0,cols-1],['gridY','Row',0,rows-1],['gridW','Width',1,cols],['gridH','Height',1,rows]]) {
+      const input = field(position, label, c[key], v => c[key] = v, {type:'number', min, max, step:1});
+      input.onchange = () => { if (Number.isInteger(c[key]) && c[key] >= min && c[key] <= max) render(); };
+    }
+    card.append(button('Delete control', () => { if (confirm('Delete this control?')) { page.controls.splice(i, 1); render(); } }, true));
+    controls.append(card);
+  });
+}
+</script>
+</body>
+</html>

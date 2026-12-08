@@ -8,18 +8,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
 import 'osc.dart';
 import 'osc_service.dart';
+import 'web_editor_server.dart';
 
 class AppState extends ChangeNotifier {
   AppState(this._osc);
 
   final OscService _osc;
   StreamSubscription<OscMessage>? _oscSub;
+  WebEditorServer? _webEditor;
+  WebEditorServer? get webEditor => _webEditor;
 
   AppSettings settings = AppSettings();
   final List<OscPage> pages = [OscPage(name: 'Page 1')];
   int currentPageIndex = 0;
   bool editMode = false;
   bool _controlEditorOpen = false;
+  bool get controlEditorOpen => _controlEditorOpen;
   bool hideBars = false;
   List<String> localIps = [];
   bool showWelcomeTutorial = false;
@@ -39,6 +43,49 @@ class AppState extends ChangeNotifier {
   Future<void> refreshLocalIps() async {
     localIps = await OscService.localIpAddresses();
     notifyListeners();
+  }
+
+  Future<void> startWebEditor() async {
+    if (_webEditor != null) return;
+    final server = WebEditorServer(this);
+    await server.start();
+    _webEditor = server;
+    await refreshLocalIps();
+  }
+
+  Future<void> stopWebEditor() async {
+    final server = _webEditor;
+    _webEditor = null;
+    await server?.close();
+    notifyListeners();
+  }
+
+  /// Applies a validated web-editor project and persists it.
+  Future<void> applyWebProject(
+    AppSettings newSettings,
+    List<OscPage> newPages,
+  ) async {
+    final oldListenPort = settings.listenPort;
+    settings = newSettings;
+    pages
+      ..clear()
+      ..addAll(newPages);
+    currentPageIndex = currentPageIndex.clamp(0, pages.length - 1);
+    _applyOrientation();
+    notifyListeners();
+    if (oldListenPort != settings.listenPort) {
+      await _osc.bind(settings.listenPort);
+    }
+    try {
+      await _save(requireSuccess: true);
+    } catch (error) {
+      throw StateError(
+        'Project changed on the phone but could not be saved: $error',
+      );
+    }
+    if (oldListenPort != settings.listenPort && _osc.lastError != null) {
+      throw StateError('Project saved, but ${_osc.lastError!}');
+    }
   }
 
   void _onIncoming(OscMessage msg) {
@@ -310,15 +357,16 @@ class AppState extends ChangeNotifier {
     _saveTimer = Timer(const Duration(seconds: 1), _save);
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool requireSuccess = false}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
+    final saved = await prefs.setString(
       'project',
       jsonEncode({
         'settings': settings.toJson(),
         'pages': pages.map((p) => p.toJson()).toList(),
       }),
     );
+    if (!saved && requireSuccess) throw StateError('Could not save project');
   }
 
   Future<void> _load() async {
@@ -353,6 +401,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _webEditor?.close();
     _saveTimer?.cancel();
     _oscSub?.cancel();
     _osc.dispose();

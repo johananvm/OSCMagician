@@ -44,6 +44,8 @@ The [help page](website/help.html) answers common questions, and the
   orientation, and the surface orientation is restored when they close.
 - **Fullscreen play mode** to hide the bars while performing.
 - **Import and export** all pages and settings as a JSON file.
+- **Web editor** to configure OSC settings, pages and controls from another
+  device on the local network.
 
 ## Usage
 
@@ -71,6 +73,25 @@ replaces the label text; newline characters and wrapping create multiple lines.
 Increase the label's grid height to give the text more room.
 
 Press Back on the main surface to confirm before exiting the app.
+
+### Web editor
+
+Open **Settings → Start web editor** on the phone. On a device on the same
+network, open one of the displayed HTTP addresses and enter the access code.
+Edit OSC settings, pages and controls, then choose **Save to phone**. Position
+and size are expressed in grid cells. Drag controls in the layout preview to
+move them; select an overlapping control to bring it to the front for moving.
+You can also import or export a project in the browser. Imported projects are
+not applied until saved.
+
+The port is chosen automatically and the access code changes each time the
+editor is started. Keep the app open and stop the editor when finished. HTTP
+and the access code are not encrypted: use only a trusted network, and do not
+share the code. A firewall or Wi-Fi client isolation may prevent connections.
+If the phone or another browser changes the project while you are editing,
+reload before saving; unsaved browser changes will be discarded. OSC value
+updates are retained while saving. The phone's control editor must be closed
+before saving from the browser.
 
 The proposed Google Play listing and keyword research are in
 [play-store-optimization.md](play-store-optimization.md).
