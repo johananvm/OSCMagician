@@ -17,16 +17,15 @@ class WebEditorServer {
   late final String accessCode;
   late final String _html;
   bool _saving = false;
+  final Map<String, ({int failures, DateTime? blockedUntil})> _accessAttempts =
+      {};
 
   int get port => _server!.port;
 
   Future<void> start() async {
     _html = await rootBundle.loadString('assets/web_editor.html');
     final random = Random.secure();
-    accessCode = List.generate(
-      16,
-      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ).join();
+    accessCode = random.nextInt(1000000).toString().padLeft(6, '0');
     _server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
     _server!.listen(_handle);
   }
@@ -49,65 +48,99 @@ class WebEditorServer {
         response.headers.contentType = ContentType.html;
         response.write(_html);
       } else if (request.uri.path == '/api/project') {
-        if (request.headers.value('X-Access-Code') != accessCode) {
-          _error(response, HttpStatus.unauthorized, 'Invalid access code');
-        } else if (request.method == 'GET') {
-          final snapshot = state.exportJson();
-          _json(response, {'base': snapshot, 'project': jsonDecode(snapshot)});
-        } else if (request.method == 'PUT') {
-          if (_saving || state.controlEditorOpen) {
+        final clientAddress =
+            request.connectionInfo?.remoteAddress.address ?? 'unknown';
+        final attempt = _accessAttempts[clientAddress];
+        final now = DateTime.now();
+        if (attempt?.blockedUntil case final blockedUntil?
+            when blockedUntil.isAfter(now)) {
+          _error(
+            response,
+            HttpStatus.tooManyRequests,
+            'Too many invalid access codes. Try again in one minute.',
+          );
+        } else if (request.headers.value('X-Access-Code') != accessCode) {
+          final failures = (attempt?.failures ?? 0) + 1;
+          if (failures >= 5) {
+            _accessAttempts[clientAddress] = (
+              failures: failures,
+              blockedUntil: now.add(const Duration(minutes: 1)),
+            );
             _error(
               response,
-              HttpStatus.conflict,
-              'Close the phone control editor or wait for the current save.',
+              HttpStatus.tooManyRequests,
+              'Too many invalid access codes. Try again in one minute.',
             );
           } else {
-            final body = await _readBody(request);
-            final data = jsonDecode(body);
-            if (data is! Map<String, dynamic> || data['base'] is! String) {
-              throw const FormatException('Invalid request');
-            }
-            if (_saving ||
-                state.controlEditorOpen ||
-                _withoutValues(data['base'] as String) !=
-                    _withoutValues(state.exportJson())) {
+            _accessAttempts[clientAddress] = (
+              failures: failures,
+              blockedUntil: null,
+            );
+            _error(response, HttpStatus.unauthorized, 'Invalid access code');
+          }
+        } else {
+          _accessAttempts.remove(clientAddress);
+          if (request.method == 'GET') {
+            final snapshot = state.exportJson();
+            _json(response, {
+              'base': snapshot,
+              'project': jsonDecode(snapshot),
+            });
+          } else if (request.method == 'PUT') {
+            if (_saving || state.controlEditorOpen) {
               _error(
                 response,
                 HttpStatus.conflict,
-                'The project changed on the phone or in another browser. Reload before saving.',
+                'Close the phone control editor or wait for the current save.',
               );
             } else {
-              final project = _validateProject(data['project']);
-              final currentControls = {
-                for (final page in state.pages)
-                  for (final control in page.controls) control.id: control,
-              };
-              for (final page in project.$2) {
-                for (final control in page.controls) {
-                  final current = currentControls[control.id];
-                  if (current != null) {
-                    control.value = current.value.clamp(
-                      min(control.min, control.max),
-                      max(control.min, control.max),
-                    );
+              final body = await _readBody(request);
+              final data = jsonDecode(body);
+              if (data is! Map<String, dynamic> || data['base'] is! String) {
+                throw const FormatException('Invalid request');
+              }
+              if (_saving ||
+                  state.controlEditorOpen ||
+                  _withoutValues(data['base'] as String) !=
+                      _withoutValues(state.exportJson())) {
+                _error(
+                  response,
+                  HttpStatus.conflict,
+                  'The project changed on the phone or in another browser. Reload before saving.',
+                );
+              } else {
+                final project = _validateProject(data['project']);
+                final currentControls = {
+                  for (final page in state.pages)
+                    for (final control in page.controls) control.id: control,
+                };
+                for (final page in project.$2) {
+                  for (final control in page.controls) {
+                    final current = currentControls[control.id];
+                    if (current != null) {
+                      control.value = current.value.clamp(
+                        min(control.min, control.max),
+                        max(control.min, control.max),
+                      );
+                    }
                   }
                 }
-              }
-              _saving = true;
-              try {
-                await state.applyWebProject(project.$1, project.$2);
-                final snapshot = state.exportJson();
-                _json(response, {
-                  'base': snapshot,
-                  'project': jsonDecode(snapshot),
-                });
-              } finally {
-                _saving = false;
+                _saving = true;
+                try {
+                  await state.applyWebProject(project.$1, project.$2);
+                  final snapshot = state.exportJson();
+                  _json(response, {
+                    'base': snapshot,
+                    'project': jsonDecode(snapshot),
+                  });
+                } finally {
+                  _saving = false;
+                }
               }
             }
+          } else {
+            _error(response, HttpStatus.methodNotAllowed, 'Method not allowed');
           }
-        } else {
-          _error(response, HttpStatus.methodNotAllowed, 'Method not allowed');
         }
       } else {
         _error(response, HttpStatus.notFound, 'Not found');

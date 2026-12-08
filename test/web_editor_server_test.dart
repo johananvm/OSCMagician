@@ -32,6 +32,7 @@ void main() {
         await server.close();
         state.dispose();
       });
+      expect(server.accessCode, matches(RegExp(r'^\d{6}$')));
 
       Future<(int, String)> request(
         String method,
@@ -79,9 +80,11 @@ void main() {
       expect(state.currentPage.controls.first.name, 'Volume');
       expect(state.currentPage.controls.first.value, 0.75);
       expect(state.settings.targetPort, 8123);
-      final persisted = jsonDecode(
-        (await SharedPreferences.getInstance()).getString('project')!,
-      ) as Map;
+      final persisted =
+          jsonDecode(
+                (await SharedPreferences.getInstance()).getString('project')!,
+              )
+              as Map;
       expect((persisted['settings'] as Map)['targetPort'], 8123);
 
       final stale = await request(
@@ -119,4 +122,35 @@ void main() {
       state.setControlEditorOpen(false);
     },
   );
+
+  test('web editor temporarily blocks repeated invalid access codes', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(OscService());
+    final server = WebEditorServer(state);
+    await server.start();
+    final client = HttpOverrides.runWithHttpOverrides(
+      () => HttpClient(),
+      _RealHttpOverrides(),
+    );
+    addTearDown(() async {
+      client.close(force: true);
+      await server.close();
+      state.dispose();
+    });
+
+    Future<int> request() async {
+      final req = await client.getUrl(
+        Uri.parse('http://127.0.0.1:${server.port}/api/project'),
+      );
+      req.headers.set('X-Access-Code', 'wrong');
+      final response = await req.close();
+      await response.drain<void>();
+      return response.statusCode;
+    }
+
+    for (var attempt = 0; attempt < 4; attempt++) {
+      expect(await request(), 401);
+    }
+    expect(await request(), 429);
+  });
 }

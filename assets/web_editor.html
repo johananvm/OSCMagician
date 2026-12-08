@@ -32,7 +32,7 @@
   <p class="muted">Changes are saved to the phone. This connection is not encrypted; use a trusted network.</p>
   <section id="login">
     <h2>Connect</h2>
-    <div class="toolbar"><label>Access code shown on the phone<input id="code" autocomplete="off" spellcheck="false"></label><button id="connect">Connect</button></div>
+    <div class="toolbar"><label>Access code shown on the phone<input id="code" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="off" spellcheck="false"></label><button id="connect">Connect</button></div>
   </section>
   <p id="message" role="status"></p>
   <div id="editor" hidden>
