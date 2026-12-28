@@ -1,0 +1,32 @@
+PROMOTIONAL TEXT
+
+Build a custom OSC control surface with sliders, buttons and knobs for your music, mixing and lighting setup.
+
+DESCRIPTION
+
+Turn your iPhone or iPad into a customizable OSC control surface. Create layouts for mixers, DAWs, lighting software and other equipment that supports Open Sound Control over UDP.
+
+BUILD YOUR SURFACE
+Arrange and resize sliders, buttons, knobs, meters, labels and shapes. Set OSC addresses, value ranges and colors for individual controls.
+
+STAY IN SYNC
+Send OSC messages and receive feedback from compatible software or hardware. Display incoming values with meters or incoming OSC text with labels.
+
+ORGANIZE YOUR WORKFLOW
+Create multiple portrait or landscape pages and use fullscreen play mode when you're ready to perform.
+
+EDIT FROM A BROWSER
+Use the local web editor on another device on your network to configure pages, controls and OSC settings.
+
+BACK UP AND SHARE
+Export and import pages and settings as JSON.
+
+OSC Magician requires an OSC-compatible application or device reachable over your network. Configure the destination IP address, port and OSC addresses to match your setup.
+
+KEYWORDS
+
+control surface,remote,fader,mixer,DAW,lighting,UDP,Open Sound Control,music,sliders
+
+COPYRIGHT
+
+Add your copyright owner and URL.
