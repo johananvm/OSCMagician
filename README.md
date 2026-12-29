@@ -84,6 +84,7 @@ Please don't share sensitive network details.
 ## Building from source
 
 Requires Flutter 3.47 or newer. CI uses Flutter 3.50.1.
+The iOS project uses Swift Package Manager for its Flutter plugins.
 
 ```sh
 flutter pub get

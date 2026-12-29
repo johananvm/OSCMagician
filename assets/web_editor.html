@@ -63,15 +63,15 @@
 <body>
 <main>
   <h1>OSC Magician web editor</h1>
-  <p class="muted">Changes are saved to the phone. This connection is not encrypted; use a trusted network.</p>
+  <p class="muted">Changes are saved to the device. This connection is not encrypted; use a trusted network.</p>
   <section id="login">
     <h2>Connect</h2>
-    <div class="toolbar"><label>Access code shown on the phone<input id="code" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="off" spellcheck="false"></label><button id="connect">Connect</button></div>
+    <div class="toolbar"><label>Access code shown on the device<input id="code" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="off" spellcheck="false"></label><button id="connect">Connect</button></div>
   </section>
   <p id="message" role="status"></p>
   <div id="editor" hidden>
     <div class="toolbar">
-      <button id="save">Save to phone</button><button id="reload">Reload from phone</button>
+      <button id="save">Save to device</button><button id="reload">Reload from device</button>
       <button id="export">Export JSON</button><label>Import JSON<input id="import" type="file" accept=".json,application/json"></label>
     </div>
     <section><h2>OSC settings</h2><div id="settings" class="fields"></div></section>
@@ -81,7 +81,7 @@
       <div id="page-fields" class="fields"></div>
       <div class="layout-actions"><h3>Layout preview</h3><button id="overlap-controls" hidden>Overlapping controls</button><button id="add-control">+ Add control</button></div>
       <p class="muted">Drag controls to move them, or drag their bottom-right handles to resize. Click a control to edit it.</p>
-      <p id="layout-warning" class="muted" hidden>Phone canvas dimensions are unavailable. The landscape preview is approximate; open the surface on the phone and reload.</p>
+      <p id="layout-warning" class="muted" hidden>Device canvas dimensions are unavailable. The landscape preview is approximate; open the surface on the device and reload.</p>
       <div id="grid" class="grid"></div>
     </section>
   </div>
@@ -107,12 +107,20 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const types = {
-  hSlider: ['Horizontal slider', 4, 2], vSlider: ['Vertical slider', 2, 4],
-  pushButton: ['Push button (on/off)', 2, 2], holdButton: ['Hold button', 2, 2],
-  toggleButton: ['Toggle button', 2, 2], knob: ['Turnable knob', 2, 3],
-  hMeter: ['Horizontal meter', 4, 1], vMeter: ['Vertical meter', 1, 4],
-  text: ['Label', 3, 1], shape: ['Shape', 4, 4]
+  hSlider: ['Horizontal slider', 8, 4], vSlider: ['Vertical slider', 4, 8],
+  pushButton: ['Push button (on/off)', 4, 4], holdButton: ['Hold button', 4, 4],
+  toggleButton: ['Toggle button', 4, 4], knob: ['Turnable knob', 4, 6],
+  hMeter: ['Horizontal meter', 8, 2], vMeter: ['Vertical meter', 2, 8],
+  text: ['Label', 6, 2], shape: ['Shape', 8, 8]
 };
+const gridVersion = 2;
+function gridSize(orientation) { return orientation === 'portrait' ? {cols: 16, rows: 24} : {cols: 24, rows: 16}; }
+// Files without a gridVersion use a grid half as fine.
+function upgradeGrid(page) {
+  if (page.gridVersion === gridVersion) return;
+  for (const c of page.controls) for (const key of ['gridX', 'gridY', 'gridW', 'gridH']) if (Number.isInteger(c[key])) c[key] *= 2;
+  page.gridVersion = gridVersion;
+}
 let project, base, currentPage = 0, code = '', moveTarget = '', landscapeAspectRatio = null;
 function message(text) { $('message').textContent = text; }
 function element(tag, text) { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; return el; }
@@ -147,7 +155,7 @@ async function request(method, body) {
 async function load() {
   const result = await request('GET'); base = result.base; project = result.project; landscapeAspectRatio = result.landscapeAspectRatio;
   currentPage = Math.min(currentPage, project.pages.length - 1);
-  $('login').hidden = true; $('editor').hidden = false; render(); message('Loaded from phone.');
+  $('login').hidden = true; $('editor').hidden = false; render(); message('Loaded from device.');
 }
 $('connect').onclick = async () => { code = $('code').value.trim(); try { await load(); } catch (e) { message(e.message); } };
 $('reload').onclick = async () => { if (!confirm('Discard unsaved browser changes and reload?')) return; try { await load(); } catch (e) { message(e.message); } };
@@ -155,7 +163,7 @@ $('save').onclick = async () => {
   $('editor').inert = true;
   try {
     const result = await request('PUT', {base, project});
-    base = result.base; project = result.project; landscapeAspectRatio = result.landscapeAspectRatio; render(); message('Saved to phone.');
+    base = result.base; project = result.project; landscapeAspectRatio = result.landscapeAspectRatio; render(); message('Saved to device.');
   } catch (e) { message(e.message); } finally { $('editor').inert = false; }
 };
 $('export').onclick = () => {
@@ -167,7 +175,8 @@ $('import').onchange = async event => {
   try {
     const candidate = JSON.parse(await file.text());
     if (!candidate.settings || !Array.isArray(candidate.pages) || !candidate.pages.length) throw new Error('Invalid project file');
-    project = candidate; currentPage = 0; render(); message('Imported into browser. Save to apply to the phone.');
+    candidate.pages.forEach(upgradeGrid);
+    project = candidate; currentPage = 0; render(); message('Imported into browser. Save to apply to the device.');
   } catch (e) { message(`Import failed: ${e.message}`); }
   event.target.value = '';
 };
@@ -175,7 +184,7 @@ for (const [type, info] of Object.entries(types)) {
   const choice = element('button'); choice.type = 'button';
   const preview = element('div'); preview.className = 'type-preview'; preview.setAttribute('aria-hidden', 'true');
   const sample = controlPreview({type, name: type === 'text' ? 'Label' : '', min: 0, max: 1, value: ['pushButton', 'holdButton'].includes(type) ? 0 : 0.65, color: 0xff009688});
-  sample.style.width = `${info[1] * 23}px`; sample.style.height = `${info[2] * 19}px`;
+  sample.style.width = `${info[1] * 11.5}px`; sample.style.height = `${info[2] * 9.5}px`;
   preview.append(sample); choice.append(preview, element('span', info[0]));
   choice.onclick = () => { $('add-dialog').close(); addControl(type); };
   $('control-types').append(choice);
@@ -188,7 +197,7 @@ $('cancel-add').onclick = () => $('add-dialog').close();
 $('overlap-controls').onclick = () => $('overlap-dialog').showModal();
 $('close-overlap').onclick = () => $('overlap-dialog').close();
 $('reset-layering').onclick = () => { moveTarget = ''; $('overlap-dialog').close(); render(); };
-$('add-page').onclick = () => { project.pages.push({name:`Page ${project.pages.length + 1}`, orientation:'portrait', controls:[]}); currentPage = project.pages.length - 1; render(); };
+$('add-page').onclick = () => { project.pages.push({name:`Page ${project.pages.length + 1}`, orientation:'portrait', gridVersion, controls:[]}); currentPage = project.pages.length - 1; render(); };
 $('delete-page').onclick = () => {
   if (project.pages.length <= 1) { message('At least one page is required.'); return; }
   if (!confirm('Delete this page and its controls?')) return;
@@ -196,7 +205,7 @@ $('delete-page').onclick = () => {
 };
 function addControl(type) {
   const page = project.pages[currentPage], info = types[type];
-  const cols = page.orientation === 'portrait' ? 8 : 12, rows = page.orientation === 'portrait' ? 12 : 8;
+  const cols = gridSize(page.orientation).cols, rows = gridSize(page.orientation).rows;
   const c = {id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, type, name:info[0], address:`/page${currentPage + 1}/control${page.controls.length + 1}`, receiveOscText:false, min:0, max:1, color:0xff009688, gridX:0, gridY:0, gridW:info[1], gridH:info[2], value:0};
   if (type === 'shape') c.fillOpacity = 0.06;
   outer: for (let y = 0; y <= rows - c.gridH; y++) for (let x = 0; x <= cols - c.gridW; x++) {
@@ -216,11 +225,11 @@ function render() {
   field(fields, 'Page name', page.name, v => { page.name = v; picker.options[currentPage].textContent = v; });
   select(fields, 'Orientation', page.orientation, [['portrait','Portrait'],['landscape','Landscape']], v => {
     page.orientation = v;
-    const cols = v === 'portrait' ? 8 : 12, rows = v === 'portrait' ? 12 : 8;
+    const {cols, rows} = gridSize(v);
     for (const c of page.controls) { c.gridW = Math.min(c.gridW, cols); c.gridH = Math.min(c.gridH, rows); c.gridX = Math.min(c.gridX, cols - c.gridW); c.gridY = Math.min(c.gridY, rows - c.gridH); }
     render();
   });
-  const grid = $('grid'), cols = page.orientation === 'portrait' ? 8 : 12, rows = page.orientation === 'portrait' ? 12 : 8;
+  const grid = $('grid'), {cols, rows} = gridSize(page.orientation);
   const hasLandscapeRatio = Number.isFinite(landscapeAspectRatio) && landscapeAspectRatio > 0;
   $('layout-warning').hidden = page.orientation !== 'landscape' || hasLandscapeRatio;
   if (hasLandscapeRatio) grid.style.setProperty('--landscape-ratio', landscapeAspectRatio);
@@ -338,7 +347,7 @@ function formGroup(parent, title) {
   return fields;
 }
 function editControl(c) {
-    const page = project.pages[currentPage], cols = page.orientation === 'portrait' ? 8 : 12, rows = page.orientation === 'portrait' ? 12 : 8;
+    const page = project.pages[currentPage], {cols, rows} = gridSize(page.orientation);
     $('control-dialog-title').textContent = types[c.type]?.[0] || c.type;
     const fields = $('control-fields'); fields.replaceChildren();
     field(fields, c.type === 'text' ? 'Text' : 'Name', c.name, v => c.name = v, {multiline:c.type === 'text'});

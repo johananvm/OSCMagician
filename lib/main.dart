@@ -12,15 +12,35 @@ void main() async {
   runApp(OscMagicianApp(state: state));
 }
 
-class OscMagicianApp extends StatelessWidget {
+class OscMagicianApp extends StatefulWidget {
   const OscMagicianApp({super.key, required this.state});
 
   final AppState state;
 
   @override
+  State<OscMagicianApp> createState() => _OscMagicianAppState();
+}
+
+class _OscMagicianAppState extends State<OscMagicianApp> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Also fires when a system dialog, such as Local Network access, closes.
+    _lifecycle = AppLifecycleListener(onResume: widget.state.reconnectOsc);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider.value(
-      value: state,
+      value: widget.state,
       child: MaterialApp(
         title: 'OSC Magician',
         debugShowCheckedModeBanner: false,

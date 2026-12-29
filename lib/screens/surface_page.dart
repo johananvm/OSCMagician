@@ -874,7 +874,7 @@ class _WebEditorDialogState extends State<_WebEditorDialog> {
                 SelectableText('Access code: ${editor.accessCode}'),
                 const SizedBox(height: 12),
                 const Text(
-                  'Phone controls are unavailable while the web editor is open. '
+                  'Device controls are unavailable while the web editor is open. '
                   'Save browser changes before closing.',
                 ),
                 const SizedBox(height: 8),

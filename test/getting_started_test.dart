@@ -100,7 +100,7 @@ void main() {
     );
   });
 
-  testWidgets('tutorial fits a landscape phone', (tester) async {
+  testWidgets('tutorial fits a landscape device', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(800, 400);
     tester.view.devicePixelRatio = 1;

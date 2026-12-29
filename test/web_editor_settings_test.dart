@@ -7,7 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('phone settings require reload after a remote edit', (
+  testWidgets('device settings require reload after a remote edit', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});

@@ -109,7 +109,7 @@ void main() {
         body: {'base': updated['base'], 'project': changedProject},
       );
       expect(invalid.$1, 400);
-      expect(state.currentPage.controls.first.gridW, 4);
+      expect(state.currentPage.controls.first.gridW, 8);
 
       state.setControlEditorOpen(true);
       final busy = await request(

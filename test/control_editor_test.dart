@@ -57,7 +57,7 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
 
-      await tester.drag(handle, Offset(-cellW * 20, -cellH * 20));
+      await tester.drag(handle, Offset(-cellW * 30, -cellH * 30));
       await tester.pumpAndSettle();
       expect((control.gridW, control.gridH), (1, 1));
       expect((control.gridX, control.gridY), (1, 1));
@@ -380,7 +380,7 @@ void main() {
   });
 
   for (final screenSize in [const Size(400, 800), const Size(800, 400)]) {
-    testWidgets('web editor dialog blocks phone editing on $screenSize', (
+    testWidgets('web editor dialog blocks device editing on $screenSize', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});

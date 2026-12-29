@@ -1,0 +1,36 @@
+{
+  "pages": [
+    {
+      "name": "Studio Mix",
+      "orientation": "portrait",
+      "controls": [
+        {"id":"drums","type":"vSlider","name":"DRUMS","address":"/mix/drums","color":4278239141,"gridX":0,"gridY":0,"gridW":2,"gridH":5,"value":0.72},
+        {"id":"bass","type":"vSlider","name":"BASS","address":"/mix/bass","color":4294950166,"gridX":2,"gridY":0,"gridW":2,"gridH":5,"value":0.55},
+        {"id":"synth","type":"vSlider","name":"SYNTH","address":"/mix/synth","color":4286993919,"gridX":4,"gridY":0,"gridW":2,"gridH":5,"value":0.8},
+        {"id":"vocal","type":"vSlider","name":"VOCAL","address":"/mix/vocal","color":4278238420,"gridX":6,"gridY":0,"gridW":2,"gridH":5,"value":0.68},
+        {"id":"filter","type":"knob","name":"FILTER","address":"/mix/filter","color":4278238420,"gridX":0,"gridY":5,"gridW":2,"gridH":3,"value":0.7},
+        {"id":"reverb","type":"knob","name":"REVERB","address":"/mix/reverb","color":4286993919,"gridX":2,"gridY":5,"gridW":2,"gridH":3,"value":0.35},
+        {"id":"delay","type":"knob","name":"DELAY","address":"/mix/delay","color":4294950166,"gridX":4,"gridY":5,"gridW":2,"gridH":3,"value":0.45},
+        {"id":"pan","type":"knob","name":"PAN","address":"/mix/pan","color":4278239141,"gridX":6,"gridY":5,"gridW":2,"gridH":3,"value":0.55},
+        {"id":"master","type":"hSlider","name":"MASTER","address":"/mix/master","color":4278239141,"gridX":0,"gridY":8,"gridW":8,"gridH":2,"value":0.75},
+        {"id":"cue","type":"pushButton","name":"CUE","address":"/mix/cue","color":4278238420,"gridX":0,"gridY":10,"gridW":4,"gridH":2},
+        {"id":"play","type":"toggleButton","name":"PLAY","address":"/mix/play","color":4286993919,"gridX":4,"gridY":10,"gridW":4,"gridH":2,"value":1}
+      ]
+    },
+    {
+      "name": "Lighting",
+      "orientation": "portrait",
+      "controls": [
+        {"id":"brightness","type":"hSlider","name":"BRIGHTNESS","address":"/lights/brightness","color":4294950166,"gridX":0,"gridY":0,"gridW":8,"gridH":2,"value":0.8},
+        {"id":"red","type":"vSlider","name":"RED","address":"/lights/red","color":4294930052,"gridX":0,"gridY":2,"gridW":2,"gridH":5,"value":0.8},
+        {"id":"green","type":"vSlider","name":"GREEN","address":"/lights/green","color":4278239141,"gridX":2,"gridY":2,"gridW":2,"gridH":5,"value":0.45},
+        {"id":"blue","type":"vSlider","name":"BLUE","address":"/lights/blue","color":4278238420,"gridX":4,"gridY":2,"gridW":2,"gridH":5,"value":0.7},
+        {"id":"effect","type":"vSlider","name":"EFFECT","address":"/lights/effect","color":4286993919,"gridX":6,"gridY":2,"gridW":2,"gridH":5,"value":0.5},
+        {"id":"speed","type":"knob","name":"SPEED","address":"/lights/speed","color":4286993919,"gridX":0,"gridY":7,"gridW":4,"gridH":3,"value":0.4},
+        {"id":"intensity","type":"knob","name":"INTENSITY","address":"/lights/intensity","color":4294950166,"gridX":4,"gridY":7,"gridW":4,"gridH":3,"value":0.65},
+        {"id":"blackout","type":"pushButton","name":"BLACKOUT","address":"/lights/blackout","color":4294930052,"gridX":0,"gridY":10,"gridW":4,"gridH":2},
+        {"id":"scene","type":"toggleButton","name":"SCENE","address":"/lights/scene","color":4278239141,"gridX":4,"gridY":10,"gridW":4,"gridH":2,"value":1}
+      ]
+    }
+  ]
+}

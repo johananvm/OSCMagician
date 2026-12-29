@@ -1,0 +1,77 @@
+APP REVIEW RESPONSE AND NOTES
+
+Review and complete the bracketed items before sending. Use this information
+both in your App Store Connect reply and in App Review Information > Notes.
+
+Hello App Review,
+
+OSC Magician is a customizable Open Sound Control (OSC) remote for musicians,
+live sound engineers, lighting operators and other people who use
+OSC-compatible software or equipment. It lets users create their own pages of
+sliders, knobs, buttons, meters and labels rather than relying on a fixed
+control layout.
+
+VIDEO
+
+We have provided a screen recording made on a physical [device model] running
+[iOS/iPadOS version]. It begins with launching the submitted build and shows
+the app's main workflow. [Attach the recording or insert a working review link.]
+
+ACCESS AND SETUP
+
+No account, login, password or paid feature is required.
+
+1. Launch the app and follow or skip the initial tutorial.
+2. Tap the pencil to enter edit mode, tap +, and choose a control such as a
+   horizontal slider. Drag it to reposition it; drag its bottom-right handle
+   to resize it. Tap it in edit mode to configure its name and OSC address.
+3. Tap the play icon to leave edit mode. Use the slider to change its value.
+   Creating and using the interface can be reviewed without external hardware.
+4. To test sending OSC, connect the device and an OSC receiver to the same
+   reachable network. Under the three-dot menu > Settings, set Server IP
+   address and Server port to the receiver's address and port, then tap Apply.
+   Allow Local Network access if prompted. Move the slider to send OSC/UDP.
+   For feedback, configure the receiver to send OSC to the device address and
+   Listen port shown in Settings.
+5. To try the optional browser editor, tap the globe icon, then open a shown
+   address in a browser on another device on the same network. Enter the
+   six-digit code shown in the app, make a change, and choose Save to phone.
+   Use a trusted network: the editor uses unencrypted local HTTP.
+
+Optional sample: [Provide a reachable link or attachment to review-sample.json.]
+Save the JSON file in Files, then select the three-dot menu > Import screens.
+Import replaces the current pages; it does not require the sample file to use
+the app. The sample addresses are illustrative and can be changed in edit mode.
+
+EXTERNAL SERVICES AND CONTENT
+
+The app does not require a developer-hosted backend, third-party account,
+authentication service, payment processor, AI service or data provider.
+Its core OSC functionality communicates over UDP with an OSC-compatible
+application or device chosen and configured by the user. The optional web
+editor is served locally by the app and accessed using a browser.
+
+There are no accounts or account-deletion flows, public user-generated
+content or user-to-user content sharing features, or in-app purchases.
+Users can create and import their own local control layouts.
+
+REGIONS AND AUTHORIZATION
+
+The app has no region-specific functionality implemented in the submitted
+code. [Confirm that the submitted build functions consistently in all regions
+where it is available.] The app is a general-purpose control tool; it does not
+itself provide regulated services or bundled third-party media.
+[Confirm that no additional regulated activity or third-party rights require
+documentation before submitting this statement.]
+
+RECORDING CHECKLIST (NOT PART OF THE RESPONSE)
+
+- Use a physical iPhone or iPad on the latest available OS, with the exact
+  submitted build. Test on every supported device platform before resubmitting.
+- Start the recording before launching the app. Show the tutorial or skip it,
+  add and configure a control, switch to play mode, and operate the control.
+- Show the settings and an actual OSC receiver receiving a message, if one is
+  available. Optionally demonstrate the local web editor and Save to phone.
+- If importing the sample, show the import flow; import replaces current pages.
+- Stop the recording, review it, and attach it or provide Apple with a working
+  link. Do not describe simulator screenshots as a physical-device recording.

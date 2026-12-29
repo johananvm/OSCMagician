@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Number of columns/rows in the layout grid (portrait orientation).
-const int kGridCols = 8;
-const int kGridRows = 12;
+const int kGridCols = 16;
+const int kGridRows = 24;
+
+/// Saved with each page. Pages without it use the earlier 8 × 12 grid.
+const int kGridVersion = 2;
 
 enum PageOrientation { portrait, landscape }
 
@@ -68,25 +71,25 @@ class OscControl {
   late double value;
 
   static int _defaultW(ControlType t) => switch (t) {
-    ControlType.hSlider => 4,
-    ControlType.vSlider => 2,
-    ControlType.knob => 2,
-    ControlType.hMeter => 4,
-    ControlType.vMeter => 1,
-    ControlType.text => 3,
-    ControlType.shape => 4,
-    _ => 2,
+    ControlType.hSlider => 8,
+    ControlType.vSlider => 4,
+    ControlType.knob => 4,
+    ControlType.hMeter => 8,
+    ControlType.vMeter => 2,
+    ControlType.text => 6,
+    ControlType.shape => 8,
+    _ => 4,
   };
 
   static int _defaultH(ControlType t) => switch (t) {
-    ControlType.hSlider => 2,
-    ControlType.vSlider => 4,
-    ControlType.knob => 3,
-    ControlType.hMeter => 1,
-    ControlType.vMeter => 4,
-    ControlType.text => 1,
-    ControlType.shape => 4,
-    _ => 2,
+    ControlType.hSlider => 4,
+    ControlType.vSlider => 8,
+    ControlType.knob => 6,
+    ControlType.hMeter => 2,
+    ControlType.vMeter => 8,
+    ControlType.text => 2,
+    ControlType.shape => 8,
+    _ => 4,
   };
 
   /// Normalized value 0..1 for rendering.
@@ -168,6 +171,7 @@ class OscPage {
   Map<String, dynamic> toJson() => {
     'name': name,
     'orientation': orientation.name,
+    'gridVersion': kGridVersion,
     'controls': controls.map((c) => c.toJson()).toList(),
   };
 
@@ -177,9 +181,17 @@ class OscPage {
       (o) => o.name == json['orientation'],
       orElse: () => PageOrientation.portrait,
     ),
-    controls: (json['controls'] as List<dynamic>? ?? [])
-        .map((c) => OscControl.fromJson(c as Map<String, dynamic>))
-        .toList(),
+    controls: (json['controls'] as List<dynamic>? ?? []).map((c) {
+      final control = c as Map<String, dynamic>;
+      if (json['gridVersion'] == kGridVersion) {
+        return OscControl.fromJson(control);
+      }
+      return OscControl.fromJson({
+        ...control,
+        for (final key in const ['gridX', 'gridY', 'gridW', 'gridH'])
+          if (control[key] is int) key: (control[key] as int) * 2,
+      });
+    }).toList(),
   );
 }
 
@@ -195,7 +207,7 @@ class AppSettings {
   int targetPort;
   int listenPort;
 
-  /// Edit landscape pages with the phone held upright.
+  /// Edit landscape pages with the device held upright.
   bool editInPortrait;
 
   Map<String, dynamic> toJson() => {

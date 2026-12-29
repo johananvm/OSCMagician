@@ -65,6 +65,23 @@ void main() {
     );
   });
 
+  test('layouts saved on the 8 x 12 grid are converted once', () {
+    final page = OscPage.fromJson({
+      'name': 'Old',
+      'controls': [
+        {'id': 'a', 'gridX': 6, 'gridY': 10, 'gridW': 2, 'gridH': 2},
+      ],
+    });
+    final reloaded = OscPage.fromJson(page.toJson());
+
+    for (final control in [page.controls.single, reloaded.controls.single]) {
+      expect(
+        (control.gridX, control.gridY, control.gridW, control.gridH),
+        (12, 20, 4, 4),
+      );
+    }
+  });
+
   testWidgets('a UDP bundle updates a meter and a text label', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final reservation = await tester.runAsync(

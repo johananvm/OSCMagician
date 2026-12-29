@@ -30,10 +30,16 @@ class AppState extends ChangeNotifier {
   bool showWelcomeTutorial = false;
 
   OscPage get currentPage => pages[currentPageIndex];
-  String? get oscError => _osc.lastError;
+  String? get oscError => _osc.lastError ?? _osc.sendError;
+
+  Future<void> reconnectOsc() async {
+    await _osc.reconnect();
+    notifyListeners();
+  }
 
   Future<void> init() async {
     await _load();
+    _osc.onErrorChanged = notifyListeners;
     await _osc.bind(settings.listenPort);
     localIps = await OscService.localIpAddresses();
     _oscSub = _osc.incoming.listen(_onIncoming);
@@ -88,7 +94,7 @@ class AppState extends ChangeNotifier {
       await _save(requireSuccess: true);
     } catch (error) {
       throw StateError(
-        'Project changed on the phone but could not be saved: $error',
+        'Project changed on the device but could not be saved: $error',
       );
     }
     if (oldListenPort != settings.listenPort && _osc.lastError != null) {

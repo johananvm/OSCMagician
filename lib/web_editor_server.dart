@@ -123,7 +123,7 @@ class WebEditorServer {
               _error(
                 response,
                 HttpStatus.conflict,
-                'Close the phone control editor or wait for the current save.',
+                'Close the device control editor or wait for the current save.',
               );
             } else {
               final body = await _readBody(request);
@@ -138,7 +138,7 @@ class WebEditorServer {
                 _error(
                   response,
                   HttpStatus.conflict,
-                  'The project changed on the phone or in another browser. Reload before saving.',
+                  'The project changed on the device or in another browser. Reload before saving.',
                 );
               } else {
                 final project = _validateProject(data['project']);
@@ -249,8 +249,11 @@ class WebEditorServer {
           (page['controls'] as List).length > 500) {
         throw const FormatException('Invalid page');
       }
-      final cols = page['orientation'] == 'portrait' ? kGridCols : kGridRows;
-      final rows = page['orientation'] == 'portrait' ? kGridRows : kGridCols;
+      // Older files use a grid half as fine; OscPage.fromJson converts them.
+      final scale = page['gridVersion'] == kGridVersion ? 1 : 2;
+      final portrait = page['orientation'] == 'portrait';
+      final cols = (portrait ? kGridCols : kGridRows) ~/ scale;
+      final rows = (portrait ? kGridRows : kGridCols) ~/ scale;
       for (final control in page['controls'] as List) {
         if (control is! Map<String, dynamic> ||
             control['id'] is! String ||
