@@ -41,10 +41,7 @@ class OscService {
     _socket = null;
     _boundPort = null;
     try {
-      final socket = await RawDatagramSocket.bind(
-        InternetAddress.anyIPv4,
-        listenPort,
-      );
+      final socket = await _bindWhenFree(listenPort, generation);
       // A newer bind or dispose replaced this one while it was waiting.
       if (_disposed || generation != _bindGeneration) {
         socket.close();
@@ -75,6 +72,21 @@ class OscService {
     } catch (e) {
       if (generation != _bindGeneration) return;
       _lastError = 'Could not bind port $listenPort: $e';
+    }
+  }
+
+  // Dart closes sockets asynchronously, so the port of the socket just closed
+  // can still be in use for a moment.
+  Future<RawDatagramSocket> _bindWhenFree(int port, int generation) async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        return await RawDatagramSocket.bind(InternetAddress.anyIPv4, port);
+      } on SocketException {
+        if (attempt == 10 || _disposed || generation != _bindGeneration) {
+          rethrow;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
     }
   }
 

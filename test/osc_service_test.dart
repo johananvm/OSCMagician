@@ -50,4 +50,16 @@ void main() {
     send('/after');
     await received.future.timeout(const Duration(seconds: 2));
   });
+
+  test('reconnects on the same port without it being in use', () async {
+    final probe = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+    final port = probe.port;
+    probe.close();
+    await osc.bind(port);
+
+    for (var i = 0; i < 1000; i++) {
+      await osc.reconnect();
+      expect(osc.lastError, isNull, reason: 'reconnect $i');
+    }
+  });
 }
